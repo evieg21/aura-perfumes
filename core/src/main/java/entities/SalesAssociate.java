@@ -1,23 +1,24 @@
 
 package entities;
 
+import java.util.UUID;
 import java.util.Objects;
 
-public class SalesAssociate {
+public class SalesAssociate extends Entity {
 
-    private final String associateId;
     private final String name;
 
-    public SalesAssociate(String associateId, String name) {
-        this.associateId = Objects.requireNonNull(associateId);
-        this.name = Objects.requireNonNull(name);
+    public SalesAssociate(UUID id, String name) {
+        super(id);
+        this.name = Objects.requireNonNull(name, "Name cannot be null");
     }
 
-    public String getAssociateId() {
-        return associateId;
+    public UUID getAssociateId() {
+        return getId();
     }
 
     public String getName() {
         return name;
     }
 }
+
