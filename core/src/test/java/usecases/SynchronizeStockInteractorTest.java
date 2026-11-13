@@ -1,5 +1,8 @@
 package usecases;
 
+import datatransferobjects.StockOperation;
+import datatransferobjects.StockRequest;
+import datatransferobjects.StockResponse;
 import entities.Product;
 import entities.ProductCategory;
 import entities.Stock;
@@ -166,6 +169,135 @@ class SynchronizeStockInteractorTest {
         assertRejected(() -> interactor.decreaseStock(otherId, 1));
         assertEquals(3, interactor.checkStock(otherId));
         assertEquals(Long.MAX_VALUE, service.findStock(otherId).getVersion());
+    }
+
+    @Test
+    void handlerChecksStockAndIgnoresAdjustmentQuantity() {
+        StockRequestHandler handler = interactor;
+        for (int quantity : new int[] {0, -1, Integer.MAX_VALUE}) {
+            StockResponse response = handler.handle(new StockRequest(productId, StockOperation.CHECK, quantity));
+            assertSuccessfulResponse(response, 10);
+            assertStoredState(10, 4);
+        }
+    }
+
+    @Test
+    void handlerIncreasesStockAndPreservesConflictProtection() {
+        Stock stale = service.findStock(productId);
+        stale.decrease(2);
+        StockResponse response = interactor.handle(new StockRequest(productId, StockOperation.INCREASE, 5));
+        assertSuccessfulResponse(response, 15);
+        assertStoredState(15, 5);
+        assertRejected(() -> service.saveStock(stale));
+        assertStoredState(15, 5);
+    }
+
+    @Test
+    void handlerDecreasesStockIncludingToZero() {
+        assertSuccessfulResponse(interactor.handle(new StockRequest(productId, StockOperation.DECREASE, 3)), 7);
+        assertStoredState(7, 5);
+        assertSuccessfulResponse(interactor.handle(new StockRequest(productId, StockOperation.DECREASE, 7)), 0);
+        assertStoredState(0, 6);
+    }
+
+    @Test
+    void handlerRejectsNonPositiveAdjustmentsWithoutPersistingChanges() {
+        for (StockOperation operation : new StockOperation[] {StockOperation.INCREASE, StockOperation.DECREASE}) {
+            for (int quantity : new int[] {0, -1, Integer.MIN_VALUE}) {
+                StockResponse response = interactor.handle(new StockRequest(productId, operation, quantity));
+                assertFailedResponse(response, productId, "Aura", 10);
+                assertStoredState(10, 4);
+            }
+        }
+    }
+
+    @Test
+    void handlerRejectsInsufficientStockAndOverflowWithoutPersistingChanges() {
+        assertFailedResponse(interactor.handle(new StockRequest(productId, StockOperation.DECREASE, 11)),
+            productId, "Aura", 10);
+        assertStoredState(10, 4);
+        assertFailedResponse(interactor.handle(new StockRequest(productId, StockOperation.INCREASE, Integer.MAX_VALUE)),
+            productId, "Aura", 10);
+        assertStoredState(10, 4);
+    }
+
+    @Test
+    void handlerReportsUnknownProductWithoutInventingNameOrQuantity() {
+        UUID unknown = UUID.randomUUID();
+        for (StockOperation operation : StockOperation.values()) {
+            StockResponse response = interactor.handle(new StockRequest(unknown, operation, 1));
+            assertFailedResponse(response, unknown, null, -1);
+            assertTrue(response.getMessage().contains("Unknown product"));
+            assertStoredState(10, 4);
+        }
+    }
+
+    @Test
+    void handlerReportsMissingStockWithKnownProductNameAndUnavailableQuantity() {
+        UUID missingStock = UUID.randomUUID();
+        service.addProduct(product(missingStock));
+        for (StockOperation operation : StockOperation.values()) {
+            StockResponse response = interactor.handle(new StockRequest(missingStock, operation, 1));
+            assertFailedResponse(response, missingStock, "Aura", -1);
+            assertTrue(response.getMessage().contains("Missing stock"));
+            assertRejected(() -> service.findStock(missingStock));
+            assertStoredState(10, 4);
+        }
+    }
+
+    @Test
+    void handlerRejectsNullRequestWithoutPersistingChanges() {
+        assertFailedResponse(interactor.handle(null), null, null, -1);
+        assertStoredState(10, 4);
+    }
+
+    @Test
+    void handlerReportsSaveFailureWithoutPersistingAdjustedQuantity() {
+        UUID otherId = UUID.randomUUID();
+        service.addProduct(product(otherId));
+        service.addStock(new Stock(UUID.randomUUID(), otherId, 3, Long.MAX_VALUE));
+        for (StockOperation operation : new StockOperation[] {StockOperation.INCREASE, StockOperation.DECREASE}) {
+            StockResponse response = interactor.handle(new StockRequest(otherId, operation, 1));
+            assertFailedResponse(response, otherId, "Aura", 3);
+            assertEquals(3, service.findStock(otherId).getAvailableQuantity());
+            assertEquals(Long.MAX_VALUE, service.findStock(otherId).getVersion());
+        }
+    }
+
+    @Test
+    void handlerPropagatesUnexpectedTechnicalFailure() {
+        UUID otherId = UUID.randomUUID();
+        IllegalStateException failure = new IllegalStateException("Unexpected product lookup failure");
+        Product brokenProduct = new Product(otherId, "Aura", ProductCategory.PERFUME, BigDecimal.TEN, null) {
+            @Override
+            public String getName() {
+                throw failure;
+            }
+        };
+        service.addProduct(brokenProduct);
+        service.addStock(new Stock(UUID.randomUUID(), otherId, 3, 0));
+        assertSame(failure, assertThrows(IllegalStateException.class,
+            () -> interactor.handle(new StockRequest(otherId, StockOperation.INCREASE, 1))));
+        assertEquals(3, service.findStock(otherId).getAvailableQuantity());
+        assertEquals(0, service.findStock(otherId).getVersion());
+    }
+
+    private void assertSuccessfulResponse(StockResponse response, int quantity) {
+        assertTrue(response.isSuccess());
+        assertEquals(productId, response.getProductId());
+        assertEquals("Aura", response.getProductName());
+        assertEquals(quantity, response.getAvailableQuantity());
+        assertNotNull(response.getMessage());
+        assertFalse(response.getMessage().isBlank());
+    }
+
+    private static void assertFailedResponse(StockResponse response, UUID id, String name, int quantity) {
+        assertFalse(response.isSuccess());
+        assertEquals(id, response.getProductId());
+        assertEquals(name, response.getProductName());
+        assertEquals(quantity, response.getAvailableQuantity());
+        assertNotNull(response.getMessage());
+        assertFalse(response.getMessage().isBlank());
     }
 
     private void assertStoredState(int quantity, long version) {

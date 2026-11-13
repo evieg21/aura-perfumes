@@ -1,5 +1,7 @@
 package usecases;
 
+import datatransferobjects.StockRequest;
+import datatransferobjects.StockResponse;
 import entities.Product;
 import entities.ProductCategory;
 import entities.Stock;
@@ -8,18 +10,47 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * U1 stock operations for A3 Steps 15–16 using a temporary concrete service.
- * Successful calls return the available quantity. Invalid requests consistently
- * throw IllegalArgumentException with a descriptive message and preserve storage.
- * Step 17 will adapt checkStock, increaseStock, and decreaseStock to
- * handle(StockRequest request) returning StockResponse.
+ * U1 request handler for A3 Step 17 using a temporary concrete service.
+ * The Step 15–16 quantity methods remain available for existing callers and
+ * throw IllegalArgumentException on rejected requests. The handler converts
+ * these expected business failures to unsuccessful responses.
  */
-public final class SynchronizeStockInteractor {
+public final class SynchronizeStockInteractor implements StockRequestHandler {
     private final InMemoryStockService stockService;
 
     /** Creates an interactor using the supplied in-memory storage. */
     public SynchronizeStockInteractor(InMemoryStockService stockService) {
         this.stockService = Objects.requireNonNull(stockService, "Stock service is required");
+    }
+
+    /**
+     * Handles one operation atomically with its response context.
+     * Unknown names are null and unavailable quantities are -1.
+     * Unexpected technical exceptions propagate to the caller.
+     */
+    @Override
+    public StockResponse handle(StockRequest request) {
+        if (request == null) {
+            return new StockResponse(false, null, null, -1, "Stock request is required");
+        }
+        synchronized (stockService) {
+            String productName = null;
+            int availableQuantity = -1;
+            try {
+                productName = stockService.findProduct(request.getProductId()).getName();
+                availableQuantity = checkStock(request.getProductId());
+                int updatedQuantity = switch (request.getOperation()) {
+                    case CHECK -> availableQuantity;
+                    case INCREASE -> increaseStock(request.getProductId(), request.getQuantity());
+                    case DECREASE -> decreaseStock(request.getProductId(), request.getQuantity());
+                };
+                return new StockResponse(true, request.getProductId(), productName,
+                    updatedQuantity, "Stock operation succeeded: " + request.getOperation());
+            } catch (IllegalArgumentException exception) {
+                return new StockResponse(false, request.getProductId(), productName,
+                    availableQuantity, exception.getMessage());
+            }
+        }
     }
 
     /** Returns current stock without changing quantity or version. */
