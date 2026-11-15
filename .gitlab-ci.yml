@@ -8,6 +8,7 @@ default:
 stages:
   - build
   - test
+  - package
 
 variables:
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
@@ -32,3 +33,18 @@ test:
         - core/target/surefire-reports/TEST-*.xml
         - app/target/surefire-reports/TEST-*.xml
         - services/target/surefire-reports/TEST-*.xml
+      
+
+package:
+  stage: package
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - mvn -B -ntp -DskipTests package
+  artifacts:
+    paths:
+      - core/target/*.jar
+      - services/target/*.jar
+      - app/target/*.jar
+    expire_in: 1 week
+
