@@ -1,4 +1,3 @@
-
 default:
   image: maven:3.10.0-eclipse-temurin-25-noble
   cache:
@@ -34,6 +33,7 @@ test:
         - core/target/surefire-reports/TEST-*.xml
         - app/target/surefire-reports/TEST-*.xml
         - services/target/surefire-reports/TEST-*.xml
+      
 
 package:
   stage: package
@@ -47,3 +47,4 @@ package:
       - services/target/*.jar
       - app/target/*.jar
     expire_in: 1 week
+

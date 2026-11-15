@@ -51,6 +51,53 @@ public final class SQLiteDatabaseInitializer {
                         REFERENCES consultation_slots(id)
                 )
                 """);
+
+            // UC4 - Store employees
+            statement.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS boutique_employees (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    role TEXT NOT NULL
+                        CHECK (role IN (
+                            'SALES_ASSOCIATE',
+                            'STORE_MANAGER',
+                            'OPERATIONS_MANAGER'
+                        ))
+                )
+                """);
+
+            // UC4 - Store boutique orders
+            statement.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS boutique_orders (
+                    id TEXT PRIMARY KEY,
+                    order_number TEXT NOT NULL UNIQUE,
+                    customer_id TEXT NOT NULL,
+                    subtotal TEXT NOT NULL,
+                    discount TEXT NOT NULL,
+                    total TEXT NOT NULL,
+                    redeemed_points INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL,
+                    fulfillment_type TEXT NOT NULL,
+                    packaging_instructions TEXT,
+                    delivery_notes TEXT,
+                    cancellation_reason TEXT,
+                    pickup_pin TEXT,
+                    version INTEGER NOT NULL DEFAULT 0
+                )
+                """);
+
+            // UC4 - Store order items
+            statement.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS boutique_order_items (
+                    id TEXT PRIMARY KEY,
+                    order_id TEXT NOT NULL,
+                    product_id TEXT NOT NULL,
+                    quantity INTEGER NOT NULL,
+                    unit_price TEXT NOT NULL,
+                    FOREIGN KEY (order_id)
+                        REFERENCES boutique_orders(id)
+                )
+                """);
         }
     }
 }
