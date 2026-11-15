@@ -11,6 +11,7 @@ import javafx.stage.Stage;
 
 /** Independent JavaFX entry point; console startup remains unchanged. */
 public final class AuraPerfumesFXApplication extends Application {
+    private GuiCompositionRoot composition;
     /** Loads the welcome page, shared design system, and page styles from the classpath. */
     @Override
     public void start(Stage stage) {
@@ -19,7 +20,10 @@ public final class AuraPerfumesFXApplication extends Application {
             URL theme = requireResource("/gui/css/theme.css");
             URL components = requireResource("/gui/css/components.css");
             URL welcomeStyles = requireResource("/gui/css/welcome.css");
-            Parent root = new FXMLLoader(welcome).load();
+            composition = GuiCompositionRoot.demonstration();
+            FXMLLoader loader = new FXMLLoader(welcome);
+            loader.setControllerFactory(composition::createController);
+            Parent root = loader.load();
             Scene scene = new Scene(root, 1120, 760, Color.web("#F8F5F0"));
             scene.getStylesheets().addAll(theme.toExternalForm(), components.toExternalForm(),
                 welcomeStyles.toExternalForm());
@@ -29,10 +33,17 @@ public final class AuraPerfumesFXApplication extends Application {
             stage.setScene(scene);
             stage.show();
         } catch (IOException | RuntimeException exception) {
+            if (composition != null) composition.close();
             throw new IllegalStateException(
                 "Unable to start the Aura Perfumes GUI. Check the welcome FXML and GUI stylesheets.",
                 exception);
         }
+    }
+
+    /** Releases this GUI session's background worker. */
+    @Override
+    public void stop() {
+        if (composition != null) composition.close();
     }
 
     /** Reports the precise classpath path when a required resource is missing. */
