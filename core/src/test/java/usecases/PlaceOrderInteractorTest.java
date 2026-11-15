@@ -431,6 +431,57 @@ class PlaceOrderInteractorTest {
         assertTrue(response.getMessage().contains(expectedMessage), response.getMessage());
     }
 
+    @Test
+    void inputBoundaryPropagatesUnexpectedArgumentFailuresFromDependencies() {
+        IllegalArgumentException failure = new IllegalArgumentException("Dependency programming error");
+        StockRepository brokenStock = new StockRepository() {
+            @Override
+            public Stock findByProductId(UUID productId) {
+                throw failure;
+            }
+
+            @Override
+            public boolean saveIfVersionMatches(Stock stock) {
+                fail("Validation must not save stock");
+                return false;
+            }
+        };
+        List<PlaceOrderInteractor> subjects = List.of(
+            new PlaceOrderInteractor(id -> { throw failure; }, products::get,
+                stockRepository, accounts::get, points -> BigDecimal.ZERO),
+            new PlaceOrderInteractor(customers::get, id -> { throw failure; },
+                stockRepository, accounts::get, points -> BigDecimal.ZERO),
+            new PlaceOrderInteractor(customers::get, products::get,
+                brokenStock, accounts::get, points -> BigDecimal.ZERO),
+            new PlaceOrderInteractor(customers::get, products::get,
+                stockRepository, id -> { throw failure; }, points -> BigDecimal.ZERO),
+            subject(points -> { throw failure; }),
+            new PlaceOrderInteractor(customers::get, products::get, stockRepository,
+                new gateways.LoyaltyRepository() {
+                    @Override
+                    public LoyaltyAccount findByCustomerId(UUID customerId) {
+                        return accounts.get(customerId);
+                    }
+
+                    @Override
+                    public void save(LoyaltyAccount account) {
+                        fail("Validation must not save loyalty");
+                    }
+                }, (order, changes, account) -> {
+                    fail("Dependency failure must prevent commit");
+                    return false;
+                }, points -> { throw failure; },
+                request -> new PlaceOrderInteractor.ConfirmationContext(ORDER_ID, "ORDER-001",
+                    FulfillmentType.DELIVERY, null, null)));
+        for (PlaceOrderInteractor subject : subjects) {
+            for (boolean confirmed : new boolean[] {false, true}) {
+                assertSame(failure, assertThrows(IllegalArgumentException.class,
+                    () -> subject.handle(input(confirmed, 0, new OrderItemRequest(PRODUCT_ID, 1)))));
+                assertOriginalState();
+            }
+        }
+    }
+
     private PlaceOrderInteractor subject(LoyaltyDiscountPolicy policy) {
         return new PlaceOrderInteractor(customers::get, products::get, stockRepository, accounts::get, policy);
     }

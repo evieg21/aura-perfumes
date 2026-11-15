@@ -315,6 +315,57 @@ class DatabaseOrderTransactionGatewayTest {
         assertOriginal();
     }
 
+    @Test
+    void separateGatewaysWithOppositeProductOrderShareAtomicVersionProtection() throws Exception {
+        Map<UUID, Integer> forward = new LinkedHashMap<>();
+        forward.put(PRODUCT, 2);
+        forward.put(SECOND_PRODUCT, 3);
+        Map<UUID, Integer> reverse = new LinkedHashMap<>();
+        reverse.put(SECOND_PRODUCT, 3);
+        reverse.put(PRODUCT, 2);
+        var first = plan(FIRST_ORDER, "001", forward, 10);
+        var second = plan(SECOND_ORDER, "002", reverse, 10);
+        var otherGateway = new DatabaseOrderTransactionGateway(stocks, loyalty, orders);
+        boolean firstWon = race(() -> commit(first),
+            () -> otherGateway.commitOrder(second.order(), second.stocks(), second.account()));
+        assertStock(PRODUCT, 8, 5);
+        assertStock(SECOND_PRODUCT, 7, 8);
+        assertAccount(90, 4);
+        assertNotNull(orders.findById(firstWon ? FIRST_ORDER : SECOND_ORDER));
+        assertNull(orders.findById(firstWon ? SECOND_ORDER : FIRST_ORDER));
+    }
+
+    @Test
+    void disjointConcurrentOrdersBothPublishWithoutLosingState() throws Exception {
+        var first = plan(FIRST_ORDER, "001", Map.of(PRODUCT, 2), 0);
+        var second = plan(SECOND_ORDER, "002", Map.of(SECOND_PRODUCT, 3), 0);
+        race(() -> commit(first), () -> commit(second), true);
+        assertStock(PRODUCT, 8, 5);
+        assertStock(SECOND_PRODUCT, 7, 8);
+        assertAccount(100, 3);
+        assertEquals(1, orders.findById(FIRST_ORDER).getVersion());
+        assertEquals(1, orders.findById(SECOND_ORDER).getVersion());
+    }
+
+    @Test
+    void standaloneLoyaltySaveAndConfirmationCannotOverwriteEachOther() throws Exception {
+        var prepared = plan(FIRST_ORDER, "001", Map.of(PRODUCT, 2), 60);
+        LoyaltyAccount competing = loyalty.findByCustomerId(CUSTOMER);
+        competing.redeemPoints(60);
+        boolean orderWon = race(() -> commit(prepared), () -> {
+            try {
+                loyalty.save(competing);
+                return true;
+            } catch (IllegalArgumentException staleVersion) {
+                return false;
+            }
+        });
+        assertAccount(40, 4);
+        assertStock(PRODUCT, orderWon ? 8 : 10, orderWon ? 5 : 4);
+        assertStock(SECOND_PRODUCT, 10, 7);
+        assertEquals(orderWon, orders.findById(FIRST_ORDER) != null);
+    }
+
     private PlaceOrderInteractor configured(gateways.OrderTransactionGateway transaction) {
         return new PlaceOrderInteractor(id -> id.equals(CUSTOMER) ? customer : null, products, stocks, loyalty,
             transaction, policy, request -> new PlaceOrderInteractor.ConfirmationContext(FIRST_ORDER, "001",
@@ -360,6 +411,10 @@ class DatabaseOrderTransactionGatewayTest {
     }
 
     private static boolean race(Callable<Boolean> first, Callable<Boolean> second) throws Exception {
+        return race(first, second, false);
+    }
+
+    private static boolean race(Callable<Boolean> first, Callable<Boolean> second, boolean bothSucceed) throws Exception {
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(2)) {
@@ -380,7 +435,12 @@ class DatabaseOrderTransactionGatewayTest {
             }
             boolean firstWon = firstResult.get(5, TimeUnit.SECONDS);
             boolean secondWon = secondResult.get(5, TimeUnit.SECONDS);
-            assertNotEquals(firstWon, secondWon);
+            if (bothSucceed) {
+                assertTrue(firstWon);
+                assertTrue(secondWon);
+            } else {
+                assertNotEquals(firstWon, secondWon);
+            }
             return firstWon;
         }
     }

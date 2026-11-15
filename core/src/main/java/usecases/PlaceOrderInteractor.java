@@ -83,7 +83,7 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
      * Configured confirmation reports success only after an atomic commit.
      * Legacy confirmation returns unsuccessful while awaiting an atomic gateway.
      * Validation failures have null monetary values and zero redeemed points.
-     * Expected IllegalArgumentException failures become responses. Unexpected
+     * Explicit business validation failures become responses. Unexpected
      * programming or infrastructure exceptions propagate to the caller.
      */
     @Override
@@ -96,11 +96,11 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
             for (OrderItemRequest item : request.getItems()) {
                 int existing = quantities.getOrDefault(item.getProductId(), 0);
                 if (item.getQuantity() > Integer.MAX_VALUE - existing) {
-                    throw new IllegalArgumentException("Combined product quantity exceeds the integer range");
+                    throw new BusinessValidationException("Combined product quantity exceeds the integer range");
                 }
                 quantities.put(item.getProductId(), existing + item.getQuantity());
             }
-        } catch (IllegalArgumentException exception) {
+        } catch (BusinessValidationException exception) {
             return validationFailure(exception.getMessage());
         }
         if (request.isConfirmed() && transactionGateway != null) {
@@ -114,7 +114,7 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
             }
             return new PlaceOrderResponse(true, null, result.subtotal(), result.discount(), result.total(),
                 request.getPointsToRedeem(), "Preview calculated");
-        } catch (IllegalArgumentException exception) {
+        } catch (BusinessValidationException exception) {
             return validationFailure(exception.getMessage());
         }
     }
@@ -129,7 +129,7 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
             plan = prepareConfirmation(context.orderId(), context.orderNumber(),
                 request.getCustomerId(), quantities, request.getPointsToRedeem(), context.fulfillmentType(),
                 context.packagingInstructions(), context.deliveryNotes());
-        } catch (IllegalArgumentException exception) {
+        } catch (BusinessValidationException exception) {
             return validationFailure(exception.getMessage());
         }
         Order order = plan.order();
@@ -178,20 +178,20 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
 
     private ValidatedOrder validate(UUID customerId, Map<UUID, Integer> quantities, int points) {
         if (customerId == null) {
-            throw new IllegalArgumentException("Customer ID is required");
+            throw new BusinessValidationException("Customer ID is required");
         }
         Customer customer = customerLookup.apply(customerId);
         if (customer == null) {
-            throw new IllegalArgumentException("Unknown customer: " + customerId);
+            throw new BusinessValidationException("Unknown customer: " + customerId);
         }
         if (!customerId.equals(customer.getCustomerId())) {
-            throw new IllegalArgumentException("Customer lookup returned a different customer");
+            throw new BusinessValidationException("Customer lookup returned a different customer");
         }
         if (quantities == null || quantities.isEmpty()) {
-            throw new IllegalArgumentException("An order must contain at least one product");
+            throw new BusinessValidationException("An order must contain at least one product");
         }
         if (points < 0) {
-            throw new IllegalArgumentException("Redeemed points cannot be negative");
+            throw new BusinessValidationException("Redeemed points cannot be negative");
         }
         Map<UUID, Integer> requested = new LinkedHashMap<>(quantities);
         List<OrderItem> items = new ArrayList<>();
@@ -201,29 +201,29 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
             UUID productId = entry.getKey();
             Integer quantity = entry.getValue();
             if (productId == null) {
-                throw new IllegalArgumentException("Product ID is required");
+                throw new BusinessValidationException("Product ID is required");
             }
             if (quantity == null || quantity <= 0) {
-                throw new IllegalArgumentException("Product quantity must be positive");
+                throw new BusinessValidationException("Product quantity must be positive");
             }
             Product product = productRepository.findById(productId);
             if (product == null) {
-                throw new IllegalArgumentException("Unknown product: " + productId);
+                throw new BusinessValidationException("Unknown product: " + productId);
             }
             if (!productId.equals(product.getProductId())) {
-                throw new IllegalArgumentException("Product lookup returned a different product");
+                throw new BusinessValidationException("Product lookup returned a different product");
             }
             Stock storedStock = stockRepository.findByProductId(productId);
             if (storedStock == null) {
-                throw new IllegalArgumentException("Missing stock for product: " + productId);
+                throw new BusinessValidationException("Missing stock for product: " + productId);
             }
             if (!productId.equals(storedStock.getProductId())) {
-                throw new IllegalArgumentException("Stock does not belong to the requested product");
+                throw new BusinessValidationException("Stock does not belong to the requested product");
             }
             Stock stock = new Stock(storedStock.getId(), productId,
                 storedStock.getAvailableQuantity(), storedStock.getVersion());
             if (quantity > stock.getAvailableQuantity()) {
-                throw new IllegalArgumentException("Insufficient stock for product: " + productId);
+                throw new BusinessValidationException("Insufficient stock for product: " + productId);
             }
             OrderItem item = new OrderItem(UUID.randomUUID(), productId, quantity, product.getUnitPrice());
             items.add(item);
@@ -234,20 +234,20 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
         LoyaltyAccount account = null;
         if (storedAccount != null) {
             if (!customerId.equals(storedAccount.getCustomerId())) {
-                throw new IllegalArgumentException("Loyalty account does not belong to the customer");
+                throw new BusinessValidationException("Loyalty account does not belong to the customer");
             }
             account = new LoyaltyAccount(storedAccount.getId(), customerId,
                 storedAccount.getPointsBalance(), storedAccount.getVersion());
         }
         if (points > 0 && (account == null || points > account.getPointsBalance())) {
-            throw new IllegalArgumentException("Insufficient loyalty points");
+            throw new BusinessValidationException("Insufficient loyalty points");
         }
         BigDecimal discount = discountPolicy.calculateDiscount(points);
         if (discount == null || discount.signum() < 0) {
-            throw new IllegalArgumentException("Loyalty discount must be nonnegative");
+            throw new BusinessValidationException("Loyalty discount must be nonnegative");
         }
         if (discount.compareTo(subtotal) > 0) {
-            throw new IllegalArgumentException("Loyalty discount cannot exceed subtotal");
+            throw new BusinessValidationException("Loyalty discount cannot exceed subtotal");
         }
         Preview preview = new Preview(items, subtotal, discount, subtotal.subtract(discount));
         return new ValidatedOrder(preview, stocks, account);
@@ -284,6 +284,13 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
             if (orderNumber.isBlank()) {
                 throw new IllegalArgumentException("Order number cannot be blank");
             }
+        }
+    }
+
+    /** Identifies expected request failures without masking dependency exceptions. */
+    private static final class BusinessValidationException extends IllegalArgumentException {
+        private BusinessValidationException(String message) {
+            super(message);
         }
     }
 
