@@ -1,0 +1,64 @@
+package repositories;
+
+import entities.Order;
+import gateways.OrderRepository;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+
+/** Temporary in-memory order adapter using the UML Database name. */
+public final class DatabaseOrderRepository implements OrderRepository {
+    private Map<UUID, Order> orders = new HashMap<>();
+
+    /** Returns a defensive order snapshot, or null when absent. */
+    @Override
+    public synchronized Order findById(UUID orderId) {
+        Objects.requireNonNull(orderId, "Order ID is required");
+        Order order = orders.get(orderId);
+        return order == null ? null : copy(order, order.getVersion());
+    }
+
+    /** Inserts or version-checks an order update, preserving unique order numbers. */
+    @Override
+    public synchronized void save(Order order) {
+        Objects.requireNonNull(order, "Order is required");
+        Order snapshot = copy(order, order.getVersion());
+        Order current = orders.get(snapshot.getOrderId());
+        if (current == null) {
+            if (snapshot.getVersion() != 0) {
+                throw new IllegalArgumentException("New orders must have version zero");
+            }
+        } else if (current.getVersion() != snapshot.getVersion()
+                || !current.getOrderNumber().equals(snapshot.getOrderNumber())
+                || !current.getCustomerId().equals(snapshot.getCustomerId())) {
+            throw new IllegalArgumentException("Order identity or version conflicts with stored state");
+        }
+        for (Order existing : orders.values()) {
+            if (!existing.getOrderId().equals(snapshot.getOrderId())
+                    && existing.getOrderNumber().equals(snapshot.getOrderNumber())) {
+                throw new IllegalArgumentException("Order number already exists");
+            }
+        }
+        if (snapshot.getVersion() == Long.MAX_VALUE) {
+            throw new IllegalArgumentException("Order version cannot exceed Long.MAX_VALUE");
+        }
+        Order updated = copy(snapshot, snapshot.getVersion() + 1);
+        orders.put(updated.getOrderId(), updated);
+    }
+
+    synchronized Map<UUID, Order> transactionSnapshot() {
+        return new HashMap<>(orders);
+    }
+
+    synchronized void publishTransaction(Map<UUID, Order> replacement) {
+        orders = replacement;
+    }
+
+    static Order copy(Order order, long version) {
+        return new Order(order.getOrderId(), order.getOrderNumber(), order.getCustomerId(), order.getItems(),
+            order.getSubtotal(), order.getDiscount(), order.getTotal(), order.getRedeemedPoints(),
+            order.getStatus(), order.getFulfillmentType(), order.getPackagingInstructions(),
+            order.getDeliveryNotes(), order.getCancellationReason(), order.getPickupPin(), version);
+    }
+}

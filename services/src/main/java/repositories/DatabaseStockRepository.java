@@ -14,7 +14,7 @@ import usecases.StockRepository;
  */
 public final class DatabaseStockRepository implements StockRepository {
     private final ProductRepository products;
-    private final Map<UUID, Stock> stocks = new HashMap<>();
+    private Map<UUID, Stock> stocks = new HashMap<>();
 
     /** Creates storage associated with the supplied product catalog. */
     public DatabaseStockRepository(ProductRepository products) {
@@ -73,6 +73,16 @@ public final class DatabaseStockRepository implements StockRepository {
             stock.getAvailableQuantity(), current.getVersion() + 1);
         stocks.put(current.getProductId(), updated);
         return true;
+    }
+
+    /** Stages a root map while the transaction holds this repository's monitor. */
+    synchronized Map<UUID, Stock> transactionSnapshot() {
+        return new HashMap<>(stocks);
+    }
+
+    /** Publishes a fully staged root while all participating monitors are held. */
+    synchronized void publishTransaction(Map<UUID, Stock> replacement) {
+        stocks = replacement;
     }
 
     private static Stock copy(Stock stock) {

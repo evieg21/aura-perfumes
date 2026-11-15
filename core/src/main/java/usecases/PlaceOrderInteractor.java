@@ -11,6 +11,8 @@ import entities.OrderItem;
 import entities.OrderStatus;
 import entities.Product;
 import entities.Stock;
+import gateways.LoyaltyRepository;
+import gateways.OrderTransactionGateway;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -25,8 +27,9 @@ import java.util.function.Function;
  * temporarily supply current entities, returning null for missing records.
  * Product quantities are keyed by product UUID, giving one requested quantity
  * per product. Expected validation failures throw IllegalArgumentException.
- * The Step 17 handler adapts formal DTOs to these operations. This stage performs
- * no writes. Formal loyalty and transaction gateways remain deferred.
+ * The formal handler supports atomic confirmation when supplied with a transaction
+ * gateway and caller-provided confirmation context. The legacy constructor retains
+ * validation-only behavior. Preview and plan preparation never persist state.
  */
 public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
     private final Function<UUID, Customer> customerLookup;
@@ -34,23 +37,51 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
     private final StockRepository stockRepository;
     private final Function<UUID, LoyaltyAccount> loyaltyLookup;
     private final LoyaltyDiscountPolicy discountPolicy;
+    private final OrderTransactionGateway transactionGateway;
+    private final Function<PlaceOrderRequest, ConfirmationContext> confirmationContext;
 
     /** Creates the interactor with read-only lookups and an explicit discount policy. */
     public PlaceOrderInteractor(Function<UUID, Customer> customerLookup,
                                 ProductRepository productRepository, StockRepository stockRepository,
                                 Function<UUID, LoyaltyAccount> loyaltyLookup, LoyaltyDiscountPolicy discountPolicy) {
+        this(customerLookup, productRepository, stockRepository, loyaltyLookup, discountPolicy, null, null);
+    }
+
+    /**
+     * Enables atomic confirmation with formal gateways and an injected context resolver.
+     * Customer lookup remains explicit because the UML defines no customer repository.
+     * Context supplies order identity and fulfillment information absent from the DTO.
+     */
+    public PlaceOrderInteractor(Function<UUID, Customer> customerLookup,
+                                ProductRepository productRepository, StockRepository stockRepository,
+                                LoyaltyRepository loyaltyRepository, OrderTransactionGateway transactionGateway,
+                                LoyaltyDiscountPolicy discountPolicy,
+                                Function<PlaceOrderRequest, ConfirmationContext> confirmationContext) {
+        this(customerLookup, productRepository, stockRepository,
+            Objects.requireNonNull(loyaltyRepository, "Loyalty repository is required")::findByCustomerId,
+            discountPolicy, Objects.requireNonNull(transactionGateway, "Transaction gateway is required"),
+            Objects.requireNonNull(confirmationContext, "Confirmation context resolver is required"));
+    }
+
+    private PlaceOrderInteractor(Function<UUID, Customer> customerLookup,
+                                 ProductRepository productRepository, StockRepository stockRepository,
+                                 Function<UUID, LoyaltyAccount> loyaltyLookup, LoyaltyDiscountPolicy discountPolicy,
+                                 OrderTransactionGateway transactionGateway,
+                                 Function<PlaceOrderRequest, ConfirmationContext> confirmationContext) {
         this.customerLookup = Objects.requireNonNull(customerLookup, "Customer lookup is required");
         this.productRepository = Objects.requireNonNull(productRepository, "Product repository is required");
         this.stockRepository = Objects.requireNonNull(stockRepository, "Stock repository is required");
         this.loyaltyLookup = Objects.requireNonNull(loyaltyLookup, "Loyalty lookup is required");
         this.discountPolicy = Objects.requireNonNull(discountPolicy, "Discount policy is required");
+        this.transactionGateway = transactionGateway;
+        this.confirmationContext = confirmationContext;
     }
 
     /**
-     * Handles the UML request without persistence. Preview success describes a
+     * Handles the UML request. Preview success describes a
      * completed calculation, with projected redeemed points and no order UUID.
-     * Confirmation revalidates amounts but returns unsuccessful while awaiting
-     * the future atomic commit gateway, with no order UUID or redeemed points.
+     * Configured confirmation reports success only after an atomic commit.
+     * Legacy confirmation returns unsuccessful while awaiting an atomic gateway.
      * Validation failures have null monetary values and zero redeemed points.
      * Expected IllegalArgumentException failures become responses. Unexpected
      * programming or infrastructure exceptions propagate to the caller.
@@ -58,10 +89,10 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
     @Override
     public PlaceOrderResponse handle(PlaceOrderRequest request) {
         if (request == null) {
-            return new PlaceOrderResponse(false, null, null, null, null, 0, "Order request is required");
+            return validationFailure("Order request is required");
         }
+        Map<UUID, Integer> quantities = new LinkedHashMap<>();
         try {
-            Map<UUID, Integer> quantities = new LinkedHashMap<>();
             for (OrderItemRequest item : request.getItems()) {
                 int existing = quantities.getOrDefault(item.getProductId(), 0);
                 if (item.getQuantity() > Integer.MAX_VALUE - existing) {
@@ -69,6 +100,13 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
                 }
                 quantities.put(item.getProductId(), existing + item.getQuantity());
             }
+        } catch (IllegalArgumentException exception) {
+            return validationFailure(exception.getMessage());
+        }
+        if (request.isConfirmed() && transactionGateway != null) {
+            return confirm(request, quantities);
+        }
+        try {
             Preview result = preview(request.getCustomerId(), quantities, request.getPointsToRedeem());
             if (request.isConfirmed()) {
                 return new PlaceOrderResponse(false, null, result.subtotal(), result.discount(), result.total(),
@@ -77,8 +115,34 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
             return new PlaceOrderResponse(true, null, result.subtotal(), result.discount(), result.total(),
                 request.getPointsToRedeem(), "Preview calculated");
         } catch (IllegalArgumentException exception) {
-            return new PlaceOrderResponse(false, null, null, null, null, 0, exception.getMessage());
+            return validationFailure(exception.getMessage());
         }
+    }
+
+    private PlaceOrderResponse confirm(PlaceOrderRequest request, Map<UUID, Integer> quantities) {
+        ConfirmationContext context = confirmationContext.apply(request);
+        if (context == null) {
+            return validationFailure("Confirmation context is required");
+        }
+        ConfirmationPlan plan;
+        try {
+            plan = prepareConfirmation(context.orderId(), context.orderNumber(),
+                request.getCustomerId(), quantities, request.getPointsToRedeem(), context.fulfillmentType(),
+                context.packagingInstructions(), context.deliveryNotes());
+        } catch (IllegalArgumentException exception) {
+            return validationFailure(exception.getMessage());
+        }
+        Order order = plan.order();
+        if (!transactionGateway.commitOrder(order, plan.stocks(), plan.account())) {
+            return new PlaceOrderResponse(false, null, order.getSubtotal(), order.getDiscount(), order.getTotal(),
+                0, "Order transaction rejected due to a conflict, duplicate order, or insufficient resources");
+        }
+        return new PlaceOrderResponse(true, order.getOrderId(), order.getSubtotal(), order.getDiscount(),
+            order.getTotal(), order.getRedeemedPoints(), "Order committed with status PENDING_CONFIRMATION");
+    }
+
+    private static PlaceOrderResponse validationFailure(String message) {
+        return new PlaceOrderResponse(false, null, null, null, null, 0, message);
     }
 
     /** Validates current data and returns exact amounts without changing any entity. */
@@ -206,6 +270,20 @@ public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
         /** Copies the supplied stock collection. */
         public ConfirmationPlan {
             stocks = List.copyOf(stocks);
+        }
+    }
+
+    /** Explicit caller-provided identity and fulfillment information for one confirmation. */
+    public record ConfirmationContext(UUID orderId, String orderNumber, FulfillmentType fulfillmentType,
+                                      String packagingInstructions, String deliveryNotes) {
+        /** Validates required configuration without supplying business defaults. */
+        public ConfirmationContext {
+            Objects.requireNonNull(orderId, "Order ID is required");
+            Objects.requireNonNull(orderNumber, "Order number is required");
+            Objects.requireNonNull(fulfillmentType, "Fulfillment type is required");
+            if (orderNumber.isBlank()) {
+                throw new IllegalArgumentException("Order number cannot be blank");
+            }
         }
     }
 
