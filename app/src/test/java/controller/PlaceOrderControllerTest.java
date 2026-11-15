@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Scanner;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import presenter.PlaceOrderPresenter;
+import view.ConsoleOrderView;
 import usecases.PlaceOrderRequestHandler;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -152,7 +154,7 @@ class PlaceOrderControllerTest {
     @Test
     void returnLeavesParentInputAndOutputOpen() {
         Scanner sharedInput = new Scanner(lines("0", "parent-command"));
-        new PlaceOrderController(handler, sharedInput, output).run();
+        new PlaceOrderController(handler, presenter(), sharedInput, output).run();
         assertEquals("parent-command", sharedInput.nextLine());
         assertTrue(requests.isEmpty());
         output.println("Stream still open");
@@ -182,14 +184,50 @@ class PlaceOrderControllerTest {
     void handlerFailuresAreNotMisreportedAsConsoleInputErrors() {
         IllegalArgumentException failure = new IllegalArgumentException("Unexpected handler failure");
         PlaceOrderRequestHandler broken = request -> { throw failure; };
-        PlaceOrderController controller = new PlaceOrderController(broken, new Scanner(validPreview()), output);
+        PlaceOrderController controller = new PlaceOrderController(broken, presenter(), new Scanner(validPreview()), output);
         assertSame(failure, assertThrows(IllegalArgumentException.class, controller::run));
         assertSame(failure, assertThrows(IllegalArgumentException.class,
             () -> controller.previewOrder(CUSTOMER_ID, List.of(new OrderItemRequest(PRODUCT_ID, 1)), 0)));
     }
 
+    @Test
+    void publicMethodsCallHandlerAndIndependentOutputBoundaryExactlyOncePerOperation() {
+        List<PlaceOrderResponse> presented = new ArrayList<>();
+        PlaceOrderController controller = new PlaceOrderController(handler, presented::add, new Scanner(""), output);
+        List<OrderItemRequest> items = List.of(new OrderItemRequest(PRODUCT_ID, 1));
+        controller.previewOrder(CUSTOMER_ID, items, 2);
+        assertEquals(1, requests.size());
+        assertEquals(1, presented.size());
+        assertSame(response, presented.getFirst());
+        assertRequest(0, false, 2, List.of(PRODUCT_ID), List.of(1));
+        response = new PlaceOrderResponse(false, null, null, null, null, 0, "Insufficient stock");
+        controller.confirmOrder(CUSTOMER_ID, items, 2);
+        assertEquals(2, requests.size());
+        assertEquals(2, presented.size());
+        assertSame(response, presented.get(1));
+        assertRequest(1, true, 2, List.of(PRODUCT_ID), List.of(1));
+        assertEquals("", text());
+    }
+
+    @Test
+    void submenuForwardsResponseThroughIndependentOutputBoundaryWithoutFormattingIt() {
+        List<PlaceOrderResponse> presented = new ArrayList<>();
+        new PlaceOrderController(handler, presented::add, new Scanner(validPreview()), output).run();
+        assertEquals(1, requests.size());
+        assertEquals(1, presented.size());
+        assertSame(response, presented.getFirst());
+        assertTrue(text().contains("Returning to main menu."));
+        assertFalse(text().contains("SUCCESS"));
+        assertFalse(text().contains("Subtotal ="));
+        assertFalse(text().contains("Preview calculated"));
+    }
+
+    private OrderOutputBoundary presenter() {
+        return new PlaceOrderPresenter(new ConsoleOrderView(output));
+    }
+
     private PlaceOrderController controller(String input) {
-        return new PlaceOrderController(handler, new Scanner(input), output);
+        return new PlaceOrderController(handler, presenter(), new Scanner(input), output);
     }
 
     private void assertRequest(int index, boolean confirmed, int points, List<UUID> ids, List<Integer> quantities) {

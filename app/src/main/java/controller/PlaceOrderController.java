@@ -2,7 +2,6 @@ package controller;
 
 import datatransferobjects.OrderItemRequest;
 import datatransferobjects.PlaceOrderRequest;
-import datatransferobjects.PlaceOrderResponse;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,18 +11,25 @@ import java.util.UUID;
 import usecases.PlaceOrderRequestHandler;
 
 /**
- * U2 controller for A3 Steps 18–19 using caller-owned console streams.
- * Results are printed temporarily. The UML OrderOutputBoundary and presenter
- * will replace direct rendering in the later presentation-layer task.
+ * U2 controller delegating business results through its output boundary.
+ * The submenu uses caller-owned streams for application navigation.
  */
 public final class PlaceOrderController {
     private final PlaceOrderRequestHandler requestHandler;
+    private final OrderOutputBoundary outputBoundary;
     private final Scanner input;
     private final PrintStream output;
 
-    /** Creates a controller with an injected handler and externally managed streams. */
-    public PlaceOrderController(PlaceOrderRequestHandler requestHandler, Scanner input, PrintStream output) {
+    /** Creates a controller using the UML dependencies and the process console. */
+    public PlaceOrderController(PlaceOrderRequestHandler requestHandler, OrderOutputBoundary outputBoundary) {
+        this(requestHandler, outputBoundary, new Scanner(System.in), System.out);
+    }
+
+    /** Creates a controller with injected boundaries and externally managed streams. */
+    public PlaceOrderController(PlaceOrderRequestHandler requestHandler, OrderOutputBoundary outputBoundary,
+                                Scanner input, PrintStream output) {
         this.requestHandler = Objects.requireNonNull(requestHandler, "Request handler is required");
+        this.outputBoundary = Objects.requireNonNull(outputBoundary, "Order output boundary is required");
         this.input = Objects.requireNonNull(input, "Console input is required");
         this.output = Objects.requireNonNull(output, "Console output is required");
     }
@@ -46,7 +52,7 @@ public final class PlaceOrderController {
             displayInputFailure(exception);
             return;
         }
-        display(requestHandler.handle(request));
+        outputBoundary.present(requestHandler.handle(request));
     }
 
     /** Runs the submenu until return or end of input, leaving the shared Scanner open. */
@@ -73,7 +79,7 @@ public final class PlaceOrderController {
                 output.println("Returning to main menu.");
                 return;
             }
-            display(requestHandler.handle(request));
+            outputBoundary.present(requestHandler.handle(request));
         }
     }
 
@@ -128,16 +134,6 @@ public final class PlaceOrderController {
 
     private void displayInputFailure(RuntimeException exception) {
         output.println("FAILURE - " + Objects.toString(exception.getMessage(), "Invalid order input"));
-    }
-
-    private void display(PlaceOrderResponse response) {
-        output.println(response.isSuccess() ? "SUCCESS" : "FAILURE");
-        output.println("Subtotal = " + Objects.toString(response.getSubtotal(), "Unavailable"));
-        output.println("Discount = " + Objects.toString(response.getDiscount(), "Unavailable"));
-        output.println("Total = " + Objects.toString(response.getTotal(), "Unavailable"));
-        output.println("Redeemed points = " + response.getRedeemedPoints());
-        output.println("Message = " + response.getMessage());
-        output.flush();
     }
 
     private String readLine(String prompt) {
