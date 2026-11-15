@@ -1,5 +1,8 @@
 package usecases;
 
+import datatransferobjects.OrderItemRequest;
+import datatransferobjects.PlaceOrderRequest;
+import datatransferobjects.PlaceOrderResponse;
 import entities.Customer;
 import entities.FulfillmentType;
 import entities.LoyaltyAccount;
@@ -22,9 +25,10 @@ import java.util.function.Function;
  * temporarily supply current entities, returning null for missing records.
  * Product quantities are keyed by product UUID, giving one requested quantity
  * per product. Expected validation failures throw IllegalArgumentException.
- * This stage performs no writes. Later DTOs and gateways will adapt these APIs.
+ * The Step 17 handler adapts formal DTOs to these operations. This stage performs
+ * no writes. Formal loyalty and transaction gateways remain deferred.
  */
-public final class PlaceOrderInteractor {
+public final class PlaceOrderInteractor implements PlaceOrderRequestHandler {
     private final Function<UUID, Customer> customerLookup;
     private final ProductRepository productRepository;
     private final StockRepository stockRepository;
@@ -40,6 +44,41 @@ public final class PlaceOrderInteractor {
         this.stockRepository = Objects.requireNonNull(stockRepository, "Stock repository is required");
         this.loyaltyLookup = Objects.requireNonNull(loyaltyLookup, "Loyalty lookup is required");
         this.discountPolicy = Objects.requireNonNull(discountPolicy, "Discount policy is required");
+    }
+
+    /**
+     * Handles the UML request without persistence. Preview success describes a
+     * completed calculation, with projected redeemed points and no order UUID.
+     * Confirmation revalidates amounts but returns unsuccessful while awaiting
+     * the future atomic commit gateway, with no order UUID or redeemed points.
+     * Validation failures have null monetary values and zero redeemed points.
+     * Expected IllegalArgumentException failures become responses. Unexpected
+     * programming or infrastructure exceptions propagate to the caller.
+     */
+    @Override
+    public PlaceOrderResponse handle(PlaceOrderRequest request) {
+        if (request == null) {
+            return new PlaceOrderResponse(false, null, null, null, null, 0, "Order request is required");
+        }
+        try {
+            Map<UUID, Integer> quantities = new LinkedHashMap<>();
+            for (OrderItemRequest item : request.getItems()) {
+                int existing = quantities.getOrDefault(item.getProductId(), 0);
+                if (item.getQuantity() > Integer.MAX_VALUE - existing) {
+                    throw new IllegalArgumentException("Combined product quantity exceeds the integer range");
+                }
+                quantities.put(item.getProductId(), existing + item.getQuantity());
+            }
+            Preview result = preview(request.getCustomerId(), quantities, request.getPointsToRedeem());
+            if (request.isConfirmed()) {
+                return new PlaceOrderResponse(false, null, result.subtotal(), result.discount(), result.total(),
+                    0, "Confirmation validated, awaiting atomic commit");
+            }
+            return new PlaceOrderResponse(true, null, result.subtotal(), result.discount(), result.total(),
+                request.getPointsToRedeem(), "Preview calculated");
+        } catch (IllegalArgumentException exception) {
+            return new PlaceOrderResponse(false, null, null, null, null, 0, exception.getMessage());
+        }
     }
 
     /** Validates current data and returns exact amounts without changing any entity. */

@@ -1,5 +1,8 @@
 package usecases;
 
+import datatransferobjects.OrderItemRequest;
+import datatransferobjects.PlaceOrderRequest;
+import datatransferobjects.PlaceOrderResponse;
 import entities.Customer;
 import entities.FulfillmentType;
 import entities.LoyaltyAccount;
@@ -286,6 +289,146 @@ class PlaceOrderInteractorTest {
         assertSame(failure, assertThrows(IllegalStateException.class,
             () -> subject.preview(CUSTOMER_ID, Map.of(PRODUCT_ID, 1), 0)));
         assertOriginalState();
+    }
+
+    @Test
+    void inputBoundaryPreviewsExactAmountsWithoutMutationsOrOrderIdentity() {
+        PlaceOrderRequestHandler handler = interactor;
+        PlaceOrderRequest request = new PlaceOrderRequest(CUSTOMER_ID,
+            List.of(new OrderItemRequest(PRODUCT_ID, 2), new OrderItemRequest(SECOND_PRODUCT_ID, 3)), 2, false);
+        PlaceOrderResponse response = handler.handle(request);
+        assertTrue(response.isSuccess());
+        assertNull(response.getOrderId());
+        assertMoney("20.30", response.getSubtotal());
+        assertMoney("0.20", response.getDiscount());
+        assertMoney("20.10", response.getTotal());
+        assertEquals(2, response.getRedeemedPoints());
+        assertEquals("Preview calculated", response.getMessage());
+        assertOriginalState();
+    }
+
+    @Test
+    void inputBoundaryConfirmationIsValidatedButNeverReportedAsCommitted() {
+        PlaceOrderResponse response = interactor.handle(input(true, 30, new OrderItemRequest(PRODUCT_ID, 2)));
+        assertFalse(response.isSuccess());
+        assertNull(response.getOrderId());
+        assertMoney("20", response.getSubtotal());
+        assertMoney("3", response.getDiscount());
+        assertMoney("17", response.getTotal());
+        assertEquals(0, response.getRedeemedPoints());
+        assertEquals("Confirmation validated, awaiting atomic commit", response.getMessage());
+        assertOriginalState();
+    }
+
+    @Test
+    void inputBoundaryRejectsNullRequestPredictably() {
+        PlaceOrderResponse response = interactor.handle(null);
+        assertValidationFailure(response, "request is required");
+        assertOriginalState();
+    }
+
+    @Test
+    void inputBoundaryReportsUnknownCustomerOrProductForBothOperations() {
+        for (boolean confirmed : new boolean[] {false, true}) {
+            PlaceOrderRequest unknownCustomer = new PlaceOrderRequest(new UUID(0, 99),
+                List.of(new OrderItemRequest(PRODUCT_ID, 1)), 0, confirmed);
+            assertValidationFailure(interactor.handle(unknownCustomer), "Unknown customer");
+            assertValidationFailure(interactor.handle(input(confirmed, 0,
+                new OrderItemRequest(new UUID(0, 99), 1))), "Unknown product");
+        }
+        assertOriginalState();
+    }
+
+    @Test
+    void inputBoundaryReportsInsufficientStockPointsAndDiscountLimit() {
+        for (boolean confirmed : new boolean[] {false, true}) {
+            assertValidationFailure(interactor.handle(input(confirmed, 0,
+                new OrderItemRequest(PRODUCT_ID, 11))), "Insufficient stock");
+            assertValidationFailure(interactor.handle(input(confirmed, 101,
+                new OrderItemRequest(PRODUCT_ID, 10))), "Insufficient loyalty points");
+            assertValidationFailure(interactor.handle(input(confirmed, 2,
+                new OrderItemRequest(SECOND_PRODUCT_ID, 1))), "cannot exceed subtotal");
+        }
+        assertOriginalState();
+    }
+
+    @Test
+    void inputBoundaryCombinesRepeatedProductsBeforeStockValidation() {
+        PlaceOrderResponse valid = interactor.handle(input(false, 0,
+            new OrderItemRequest(PRODUCT_ID, 2), new OrderItemRequest(PRODUCT_ID, 3)));
+        assertTrue(valid.isSuccess());
+        assertMoney("50", valid.getSubtotal());
+        assertMoney("50", valid.getTotal());
+        assertValidationFailure(interactor.handle(input(true, 0,
+            new OrderItemRequest(PRODUCT_ID, 6), new OrderItemRequest(PRODUCT_ID, 5))), "Insufficient stock");
+        assertValidationFailure(interactor.handle(input(true, 0,
+            new OrderItemRequest(PRODUCT_ID, Integer.MAX_VALUE), new OrderItemRequest(PRODUCT_ID, 1))), "integer range");
+        assertOriginalState();
+    }
+
+    @Test
+    void inputBoundaryRechecksStockOnConfirmationAfterPreview() {
+        assertTrue(interactor.handle(input(false, 10, new OrderItemRequest(PRODUCT_ID, 5))).isSuccess());
+        stocks.get(PRODUCT_ID).decrease(6);
+        assertValidationFailure(interactor.handle(input(true, 10,
+            new OrderItemRequest(PRODUCT_ID, 5))), "Insufficient stock");
+        assertEquals(4, stocks.get(PRODUCT_ID).getAvailableQuantity());
+        assertEquals(4, stocks.get(PRODUCT_ID).getVersion());
+        assertEquals(100, accounts.get(CUSTOMER_ID).getPointsBalance());
+        assertEquals(3, accounts.get(CUSTOMER_ID).getVersion());
+        assertEquals(0, saveAttempts);
+    }
+
+    @Test
+    void inputBoundaryRechecksPointsOnConfirmationAfterPreview() {
+        assertTrue(interactor.handle(input(false, 50, new OrderItemRequest(PRODUCT_ID, 1))).isSuccess());
+        accounts.get(CUSTOMER_ID).redeemPoints(60);
+        assertValidationFailure(interactor.handle(input(true, 50,
+            new OrderItemRequest(PRODUCT_ID, 1))), "Insufficient loyalty points");
+        assertEquals(40, accounts.get(CUSTOMER_ID).getPointsBalance());
+        assertEquals(3, accounts.get(CUSTOMER_ID).getVersion());
+        assertEquals(10, stocks.get(PRODUCT_ID).getAvailableQuantity());
+        assertEquals(4, stocks.get(PRODUCT_ID).getVersion());
+        assertEquals(0, saveAttempts);
+    }
+
+    @Test
+    void inputBoundaryPreservesZeroPointPreviewWithoutLoyaltyAccount() {
+        accounts.clear();
+        PlaceOrderResponse response = interactor.handle(input(false, 0, new OrderItemRequest(PRODUCT_ID, 1)));
+        assertTrue(response.isSuccess());
+        assertMoney("0", response.getDiscount());
+        assertMoney("10", response.getTotal());
+        assertEquals(0, response.getRedeemedPoints());
+        assertEquals(10, stocks.get(PRODUCT_ID).getAvailableQuantity());
+        assertEquals(4, stocks.get(PRODUCT_ID).getVersion());
+        assertTrue(accounts.isEmpty());
+        assertEquals(0, saveAttempts);
+    }
+
+    @Test
+    void inputBoundaryPropagatesUnexpectedFailures() {
+        IllegalStateException failure = new IllegalStateException("Catalog unavailable");
+        PlaceOrderRequestHandler broken = new PlaceOrderInteractor(customers::get, id -> { throw failure; },
+            stockRepository, accounts::get, points -> BigDecimal.ZERO);
+        assertSame(failure, assertThrows(IllegalStateException.class,
+            () -> broken.handle(input(false, 0, new OrderItemRequest(PRODUCT_ID, 1)))));
+        assertOriginalState();
+    }
+
+    private static PlaceOrderRequest input(boolean confirmed, int points, OrderItemRequest... items) {
+        return new PlaceOrderRequest(CUSTOMER_ID, List.of(items), points, confirmed);
+    }
+
+    private static void assertValidationFailure(PlaceOrderResponse response, String expectedMessage) {
+        assertFalse(response.isSuccess());
+        assertNull(response.getOrderId());
+        assertNull(response.getSubtotal());
+        assertNull(response.getDiscount());
+        assertNull(response.getTotal());
+        assertEquals(0, response.getRedeemedPoints());
+        assertNotNull(response.getMessage());
+        assertTrue(response.getMessage().contains(expectedMessage), response.getMessage());
     }
 
     private PlaceOrderInteractor subject(LoyaltyDiscountPolicy policy) {
