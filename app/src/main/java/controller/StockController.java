@@ -11,29 +11,34 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.Scanner;
 import java.util.UUID;
+import presenter.StockPresenter;
+import presenter.StockViewBoundary;
 import repositories.DatabaseProductRepository;
 import repositories.DatabaseStockRepository;
 import usecases.StockRequestHandler;
 import usecases.SynchronizeStockInteractor;
+import view.ConsoleStockView;
 
 /**
- * U1 console controller for A3 Steps 18–19.
- * Responses are temporarily printed directly. A later step will inject the
- * final StockOutputBoundary and delegate response presentation to it.
+ * U1 controller delegating operation results through its output boundary.
+ * Console prompts and application composition remain here temporarily until Step 25.
  */
 public final class StockController {
     private final StockRequestHandler requestHandler;
+    private final StockOutputBoundary outputBoundary;
     private final Scanner input;
     private final PrintStream output;
 
     /** Creates a controller using the process console without taking ownership of it. */
-    public StockController(StockRequestHandler requestHandler) {
-        this(requestHandler, new Scanner(System.in), System.out);
+    public StockController(StockRequestHandler requestHandler, StockOutputBoundary outputBoundary) {
+        this(requestHandler, outputBoundary, new Scanner(System.in), System.out);
     }
 
     /** Creates a controller with caller-owned console streams for testing. */
-    StockController(StockRequestHandler requestHandler, Scanner input, PrintStream output) {
+    StockController(StockRequestHandler requestHandler, StockOutputBoundary outputBoundary,
+                    Scanner input, PrintStream output) {
         this.requestHandler = Objects.requireNonNull(requestHandler, "Request handler is required");
+        this.outputBoundary = Objects.requireNonNull(outputBoundary, "Stock output boundary is required");
         this.input = Objects.requireNonNull(input, "Console input is required");
         this.output = Objects.requireNonNull(output, "Console output is required");
     }
@@ -62,19 +67,12 @@ public final class StockController {
                 throw new IllegalArgumentException("UUID must use the standard format");
             }
         } catch (IllegalArgumentException exception) {
-            output.println("FAILURE - Invalid product UUID. Use the standard UUID format.");
+            outputBoundary.present(new StockResponse(false, null, null, -1,
+                "Invalid product UUID. Use the standard UUID format."));
             return;
         }
         StockResponse response = requestHandler.handle(new StockRequest(id, operation, quantity));
-        display(response);
-    }
-
-    private void display(StockResponse response) {
-        output.println(response.isSuccess() ? "SUCCESS" : "FAILURE");
-        output.println("Product name = " + (response.getProductName() == null ? "Unavailable" : response.getProductName()));
-        output.println("Product UUID = " + (response.getProductId() == null ? "Unavailable" : response.getProductId()));
-        output.println("Available quantity = " + (response.getAvailableQuantity() < 0 ? "Unavailable" : response.getAvailableQuantity()));
-        output.println("Message = " + response.getMessage());
+        outputBoundary.present(response);
     }
 
     /** Waits for commands until EXIT or end of input, leaving the input stream open. */
@@ -139,8 +137,10 @@ public final class StockController {
         products.addProduct(product);
         stocks.addStock(stock);
         StockRequestHandler handler = new SynchronizeStockInteractor(products, stocks);
+        StockViewBoundary view = new ConsoleStockView();
+        StockOutputBoundary presenter = new StockPresenter(view);
         System.out.println("Sample product UUID = " + productId);
         System.out.println("Sample product name = Aura, initial quantity = 10");
-        new StockController(handler).run();
+        new StockController(handler, presenter).run();
     }
 }

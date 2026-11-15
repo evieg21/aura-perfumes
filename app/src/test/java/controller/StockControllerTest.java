@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Scanner;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import presenter.StockPresenter;
+import view.ConsoleStockView;
 import repositories.DatabaseProductRepository;
 import repositories.DatabaseStockRepository;
 import usecases.StockRequestHandler;
@@ -68,7 +70,7 @@ class StockControllerTest {
             controller.decreaseStock(id, 1);
         }
         assertTrue(requests.isEmpty());
-        assertTrue(text().contains("FAILURE - Invalid product UUID"));
+        assertTrue(text().contains("Invalid product UUID"));
     }
 
     @Test
@@ -84,7 +86,7 @@ class StockControllerTest {
     @Test
     void displaysFailureWithKnownUnchangedQuantity() {
         StockRequestHandler failing = request -> new StockResponse(false, productId, "Aura", 10, "Insufficient stock");
-        new StockController(failing, new Scanner(""), output).decreaseStock(productId.toString(), 11);
+        new StockController(failing, presenter(), new Scanner(""), output).decreaseStock(productId.toString(), 11);
         assertTrue(text().contains("FAILURE"));
         assertTrue(text().contains("Product name = Aura"));
         assertTrue(text().contains("Product UUID = " + productId));
@@ -95,7 +97,7 @@ class StockControllerTest {
     @Test
     void displaysUnavailableContextWithoutNegativeStockQuantity() {
         StockRequestHandler failing = request -> new StockResponse(false, productId, null, -1, "Unknown product");
-        new StockController(failing, new Scanner(""), output).checkStock(productId.toString());
+        new StockController(failing, presenter(), new Scanner(""), output).checkStock(productId.toString());
         assertTrue(text().contains("FAILURE"));
         assertTrue(text().contains("Product name = Unavailable"));
         assertTrue(text().contains("Available quantity = Unavailable"));
@@ -131,7 +133,7 @@ class StockControllerTest {
     @Test
     void exitStopsLoopAndLeavesInputOpen() {
         Scanner input = new Scanner("4\nremaining\n");
-        new StockController(handler, input, output).run();
+        new StockController(handler, presenter(), input, output).run();
         assertTrue(requests.isEmpty());
         assertEquals("remaining", input.nextLine());
         assertTrue(text().contains("Goodbye."));
@@ -154,7 +156,7 @@ class StockControllerTest {
         String input = String.join("\n", "2", productId.toString(), "5", "3", productId.toString(), "3",
             "2", productId.toString(), "0", "3", productId.toString(), "-1",
             "3", productId.toString(), "100", "1", productId.toString(), "4") + "\n";
-        new StockController(new SynchronizeStockInteractor(products, stocks), new Scanner(input), output).run();
+        new StockController(new SynchronizeStockInteractor(products, stocks), presenter(), new Scanner(input), output).run();
         assertEquals(12, stocks.findByProductId(productId).getAvailableQuantity());
         assertEquals(2, stocks.findByProductId(productId).getVersion());
         assertTrue(text().contains("Available quantity = 15"));
@@ -184,7 +186,7 @@ class StockControllerTest {
             }
         };
         String input = String.join("\n", "3", productId.toString(), "2", "1", productId.toString(), "4") + "\n";
-        new StockController(new SynchronizeStockInteractor(products, conflicting), new Scanner(input), output).run();
+        new StockController(new SynchronizeStockInteractor(products, conflicting), presenter(), new Scanner(input), output).run();
         assertEquals(15, stocks.findByProductId(productId).getAvailableQuantity());
         assertEquals(1, stocks.findByProductId(productId).getVersion());
         assertTrue(text().contains("FAILURE"));
@@ -198,13 +200,52 @@ class StockControllerTest {
     void doesNotSwallowUnexpectedHandlerFailureAsInputError() {
         IllegalArgumentException failure = new IllegalArgumentException("Unexpected handler failure");
         StockRequestHandler broken = request -> { throw failure; };
-        StockController controller = new StockController(broken, new Scanner(""), output);
+        StockController controller = new StockController(broken, presenter(), new Scanner(""), output);
         assertSame(failure, assertThrows(IllegalArgumentException.class,
             () -> controller.checkStock(productId.toString())));
     }
 
+    @Test
+    void forwardsExactHandlerResponsesToIndependentOutputBoundaryWithoutPrintingResults() {
+        for (boolean success : new boolean[] {true, false}) {
+            StockResponse response = new StockResponse(success, productId, "Aura", 10, "Outcome");
+            List<StockResponse> presented = new ArrayList<>();
+            StockController controller = new StockController(request -> response, presented::add,
+                new Scanner(""), output);
+            controller.checkStock(productId.toString());
+            controller.increaseStock(productId.toString(), 1);
+            controller.decreaseStock(productId.toString(), 1);
+            assertEquals(3, presented.size());
+            presented.forEach(actual -> assertSame(response, actual));
+        }
+        assertEquals("", text());
+    }
+
+    @Test
+    void forwardsInvalidUuidFailureWithoutCallingHandlerOrPrintingResults() {
+        List<StockResponse> presented = new ArrayList<>();
+        StockController controller = new StockController(handler, presented::add, new Scanner(""), output);
+        controller.checkStock("invalid");
+        controller.increaseStock(null, 1);
+        controller.decreaseStock("1-1-1-1-1", 1);
+        assertTrue(requests.isEmpty());
+        assertEquals(3, presented.size());
+        for (StockResponse response : presented) {
+            assertFalse(response.isSuccess());
+            assertNull(response.getProductId());
+            assertNull(response.getProductName());
+            assertEquals(-1, response.getAvailableQuantity());
+            assertTrue(response.getMessage().contains("Invalid product UUID"));
+        }
+        assertEquals("", text());
+    }
+
+    private StockOutputBoundary presenter() {
+        return new StockPresenter(new ConsoleStockView(output));
+    }
+
     private StockController controller(String input) {
-        return new StockController(handler, new Scanner(input), output);
+        return new StockController(handler, presenter(), new Scanner(input), output);
     }
 
     private void assertRequest(int index, StockOperation operation, int quantity) {
