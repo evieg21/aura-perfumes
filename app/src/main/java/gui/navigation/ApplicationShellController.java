@@ -1,14 +1,28 @@
 package gui.navigation;
 
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.layout.BorderPane;
 
+/** Keeps the shared shell in place while selecting and loading its current page. */
 public final class ApplicationShellController {
 
     @FXML
     private BorderPane contentContainer;
 
+    @FXML
+    private Button homeButton;
+    @FXML
+    private Button stockButton;
+    @FXML
+    private Button ordersButton;
+    @FXML
+    private Button consultationButton;
+    @FXML
+    private Button boutiqueButton;
+
     private NavigationManager navigationManager;
+    private Button activeButton;
 
     @FXML
     private void initialize() {
@@ -18,28 +32,38 @@ public final class ApplicationShellController {
 
     @FXML
     private void showHome() {
-        navigationManager.navigateTo("/gui/fxml/home.fxml");
+        navigateTo("/gui/fxml/home.fxml", homeButton);
     }
 
     @FXML
     private void showStock() {
-        navigationManager.navigateTo("/gui/fxml/stock.fxml");
+        navigateTo("/gui/fxml/stock.fxml", stockButton);
     }
 
     @FXML
     private void showOrders() {
-        navigationManager.navigateTo("/gui/fxml/orders.fxml");
+        navigateTo("/gui/fxml/orders.fxml", ordersButton);
     }
 
     @FXML
     private void showConsultations() {
-        System.out.println("Navigation vers Place Order");
-        navigationManager.navigateTo("/gui/fxml/consultations.fxml");
+        navigateTo("/gui/fxml/consultations.fxml", consultationButton);
     }
 
     @FXML
     private void showBoutiqueOrders() {
-        navigationManager.navigateTo("/gui/fxml/boutique-orders.fxml");
+        navigateTo("/gui/fxml/boutique-orders.fxml", boutiqueButton);
+    }
+
+    private void navigateTo(String path, Button button) {
+        navigationManager.navigateTo(path);
+        if (activeButton != null) {
+            activeButton.getStyleClass().remove("is-active");
+            activeButton.setAccessibleHelp(null);
+        }
+        activeButton = button;
+        activeButton.getStyleClass().add("is-active");
+        activeButton.setAccessibleHelp("Current page");
     }
 }
 

@@ -76,42 +76,6 @@
     -fx-border-color: -aura-espresso;
     -fx-border-width: 1;
 }
-<<<<<<< HEAD
-.footer-text { -fx-font-size: 10px; -fx-text-fill: -aura-taupe; }
-
-
-/* ========================================
-   SHARED NAVIGATION - GUI TASK 2
-   ======================================== */
-
-.nav-button {
-    -fx-background-color: transparent;
-    -fx-text-fill: -aura-espresso;
-    -fx-font-size: 12px;
-    -fx-padding: 10 12;
-    -fx-background-radius: 4;
-    -fx-cursor: hand;
-}
-
-.nav-button:hover {
-    -fx-background-color: -aura-champagne;
-}
-
-.nav-button:pressed {
-    -fx-background-color: -aura-gold;
-    -fx-text-fill: white;
-}
-
-.nav-button:focused {
-    -fx-border-color: -aura-gold;
-    -fx-border-radius: 4;
-}
-
-.application-shell {
-    -fx-background-color: -aura-ivory;
-}
-
-=======
 .scroll-bar, .scroll-bar .track { -fx-background-color: -aura-ivory; }
 .scroll-bar .thumb {
     -fx-background-color: -aura-taupe;
@@ -120,4 +84,3 @@
 .scroll-bar .thumb:hover, .scroll-bar .thumb:pressed { -fx-background-color: -aura-espresso; }
 .scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-background-color: -aura-ivory; }
 .scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-background-color: -aura-espresso; }
->>>>>>> 1899db31dbca04bae36adca05f08a70de64f1a60

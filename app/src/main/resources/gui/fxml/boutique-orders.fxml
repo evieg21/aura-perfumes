@@ -5,17 +5,16 @@
 
 <VBox xmlns:fx="http://javafx.com/fxml"
       alignment="CENTER"
-      spacing="20"
-      styleClass="hero">
+      styleClass="page, section">
 
     <Label text="BOUTIQUE ORDER MANAGEMENT"
-           styleClass="eyebrow"/>
+           styleClass="eyebrow" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
 
     <Label text="Boutique Orders"
-           styleClass="headline"/>
+           styleClass="page-heading" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
 
     <Label text="Review and process customer orders in the boutique."
            wrapText="true"
-           styleClass="subtitle"/>
+           styleClass="page-subtitle" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
 
 </VBox>

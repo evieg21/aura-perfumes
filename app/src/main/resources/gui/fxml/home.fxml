@@ -5,16 +5,15 @@
 
 <VBox xmlns:fx="http://javafx.com/fxml"
       alignment="CENTER"
-      spacing="20"
-      styleClass="hero">
+      styleClass="page, section">
 
     <Label text="WELCOME TO AURA PERFUMES"
-           styleClass="eyebrow"/>
+           styleClass="eyebrow" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
 
     <Label text="An aura, uniquely yours."
-           styleClass="headline"/>
+           styleClass="display-heading" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
 
     <Label text="Discover our fragrance management experience."
-           styleClass="subtitle"/>
+           styleClass="page-subtitle" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
 
 </VBox>

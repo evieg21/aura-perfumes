@@ -61,6 +61,10 @@
     -fx-cursor: default;
     -fx-opacity: 0.75;
 }
+/* Keep the active-page marker while the keyboard focus outline is visible. */
+.button-navigation:selected:focused, .button-navigation.is-active:focused {
+    -fx-border-width: 2 2 2 4;
+}
 
 .product-card, .dashboard-card {
     -fx-background-color: -aura-ivory;

@@ -5,16 +5,15 @@
 
 <VBox xmlns:fx="http://javafx.com/fxml"
       alignment="CENTER"
-      spacing="20"
-      styleClass="hero">
+      styleClass="page, section">
 
     <Label text="INVENTORY MANAGEMENT"
-           styleClass="eyebrow"/>
+           styleClass="eyebrow" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
 
     <Label text="Stock Management"
-           styleClass="headline"/>
+           styleClass="page-heading" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
 
     <Label text="Manage perfume inventory and stock availability."
-           styleClass="subtitle"/>
+           styleClass="page-subtitle" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
 
 </VBox>

@@ -1,4 +1,3 @@
-
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.Label?>
@@ -6,16 +5,15 @@
 
 <VBox xmlns:fx="http://javafx.com/fxml"
       alignment="CENTER"
-      spacing="20"
-      styleClass="hero">
+      styleClass="page, section">
 
     <Label text="CUSTOMER ORDERS"
-           styleClass="eyebrow"/>
+           styleClass="eyebrow" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
 
     <Label text="Place Order"
-           styleClass="headline"/>
+           styleClass="page-heading" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
 
     <Label text="Create perfume orders and redeem loyalty points."
-           styleClass="subtitle"/>
+           styleClass="page-subtitle" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
 
 </VBox>
