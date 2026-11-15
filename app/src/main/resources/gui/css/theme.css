@@ -1,54 +1,86 @@
-/* Shared Luxury Minimalist palette. Fonts are provided by the operating system. */
+/* Native JavaFX looked-up colors shared by the scene graph.
+ * Load theme.css, components.css, then the current page stylesheet.
+ * Spacing follows an 8px rhythm: 8, 16, 24, 32, 40, 48.
+ */
 .root {
     -aura-ivory: #F8F5F0;
     -aura-champagne: #E8DCC8;
     -aura-taupe: #A38F7A;
     -aura-espresso: #342B26;
     -aura-gold: #B69A68;
-    -fx-font-family: "Segoe UI", sans-serif;
+    -fx-font-family: "Segoe UI";
     -fx-font-size: 14px;
+    -fx-base: -aura-ivory;
+    -fx-background: -aura-ivory;
+    -fx-control-inner-background: -aura-ivory;
+    -fx-accent: -aura-espresso;
+    -fx-focus-color: -aura-espresso;
+    -fx-faint-focus-color: transparent;
+    -fx-selection-bar: -aura-champagne;
+    -fx-selection-bar-non-focused: -aura-champagne;
     -fx-background-color: -aura-ivory;
 }
 
-.label { -fx-text-fill: -aura-espresso; }
-.masthead {
-    -fx-padding: 32 56;
-    -fx-border-color: transparent transparent -aura-champagne transparent;
-    -fx-border-width: 1;
+.app-background { -fx-background-color: -aura-ivory; }
+.surface-background { -fx-background-color: -aura-champagne; }
+.page { -fx-padding: 40; }
+.section { -fx-spacing: 16; }
+.label, .text-label { -fx-text-fill: -aura-espresso; }
+.display-heading, .page-heading, .section-heading {
+    -fx-font-family: "Georgia";
+    -fx-font-weight: normal;
+    -fx-text-fill: -aura-espresso;
 }
-.brand { -fx-font-size: 21px; -fx-font-weight: bold; }
-.eyebrow { -fx-font-size: 11px; -fx-text-fill: -aura-taupe; }
-.hero { -fx-padding: 36 56; }
-.headline {
-    -fx-font-family: "Georgia", serif;
-    -fx-font-size: 61px;
+.display-heading {
+    -fx-font-size: 58px;
+    -fx-line-spacing: 6px;
+}
+.page-heading {
+    -fx-font-size: 36px;
     -fx-line-spacing: 4px;
 }
-.subtitle { -fx-font-size: 15px; -fx-line-spacing: 7px; }
-.signature { -fx-padding: 12 0 0 0; }
+.section-heading { -fx-font-size: 23px; }
+.page-subtitle {
+    -fx-font-size: 16px;
+    -fx-line-spacing: 7px;
+}
+.field-label {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+.helper-text, .eyebrow {
+    -fx-font-size: 12px;
+    -fx-text-fill: -aura-espresso;
+}
+.brand {
+    -fx-font-family: "Georgia";
+    -fx-font-size: 23px;
+}
+.separator .line, .section-separator .line {
+    -fx-border-color: -aura-champagne;
+    -fx-border-width: 1 0 0 0;
+    -fx-background-color: transparent;
+}
 .gold-rule { -fx-background-color: -aura-gold; }
-.signature-text { -fx-font-family: "Georgia", serif; -fx-font-size: 17px; }
-.fragrance-art {
-    -fx-background-color: linear-gradient(to bottom right, -aura-ivory, -aura-champagne);
-    -fx-background-radius: 180 180 10 10;
+.separator:vertical .line, .section-separator:vertical .line {
+    -fx-border-width: 0 0 0 1;
 }
-.halo { -fx-fill: transparent; -fx-stroke: -aura-gold; -fx-opacity: 0.35; }
-.halo-inner { -fx-fill: transparent; -fx-stroke: -aura-gold; -fx-opacity: 0.16; }
-.bottle-cap { -fx-fill: -aura-espresso; }
-.bottle-neck { -fx-fill: -aura-gold; }
-.bottle {
-    -fx-fill: linear-gradient(to right, -aura-champagne, -aura-ivory, -aura-champagne);
-    -fx-stroke: -aura-gold;
-    -fx-stroke-width: 1.3;
-    -fx-effect: dropshadow(gaussian, rgba(52, 43, 38, 0.15), 20, 0.1, 8, 14);
+
+/* ScrollPane sizing belongs to FXML. Its viewport shares the page surface. */
+.page-scroll, .page-scroll > .viewport { -fx-background-color: -aura-ivory; }
+.page-scroll {
+    -fx-padding: 0;
+    -fx-background-insets: 0;
 }
-.bottle-label { -fx-background-color: -aura-ivory; -fx-border-color: -aura-champagne; }
-.bottle-brand { -fx-font-family: "Georgia", serif; -fx-font-size: 26px; }
-.bottle-caption { -fx-font-size: 8px; -fx-text-fill: -aura-taupe; }
-.art-caption { -fx-font-size: 9px; -fx-text-fill: -aura-espresso; }
-.footer {
-    -fx-padding: 22 56;
-    -fx-border-color: -aura-champagne transparent transparent transparent;
+.page-scroll:focused {
+    -fx-border-color: -aura-espresso;
     -fx-border-width: 1;
 }
-.footer-text { -fx-font-size: 10px; -fx-text-fill: -aura-taupe; }
+.scroll-bar, .scroll-bar .track { -fx-background-color: -aura-ivory; }
+.scroll-bar .thumb {
+    -fx-background-color: -aura-taupe;
+    -fx-background-radius: 8;
+}
+.scroll-bar .thumb:hover, .scroll-bar .thumb:pressed { -fx-background-color: -aura-espresso; }
+.scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-background-color: -aura-ivory; }
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-background-color: -aura-espresso; }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
@@ -11,54 +11,52 @@
 <?import javafx.scene.shape.Rectangle?>
 
 <BorderPane xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1"
-            styleClass="welcome-page">
+            styleClass="app-background">
     <top>
-        <HBox alignment="CENTER_LEFT" styleClass="masthead">
+        <HBox alignment="CENTER_LEFT" styleClass="welcome-masthead">
+            <Rectangle width="10" height="10" rotate="45" styleClass="brand-mark" mouseTransparent="true" />
             <Label text="AURA PERFUMES" styleClass="brand" />
             <Region HBox.hgrow="ALWAYS" />
             <Label text="THE ART OF SCENT" styleClass="eyebrow" />
         </HBox>
     </top>
     <center>
-        <HBox alignment="CENTER" spacing="48" styleClass="hero">
-            <VBox alignment="CENTER_LEFT" spacing="26" minWidth="360" prefWidth="470" HBox.hgrow="ALWAYS">
-                <Label text="A MOMENT OF DISCOVERY" styleClass="eyebrow" />
-                <Label text="An aura,&#10;uniquely yours." wrapText="true" styleClass="headline" />
-                <Label text="Welcome to a world of considered details,&#10;beautiful fragrances, and everyday rituals."
-                       wrapText="true" styleClass="subtitle" />
-                <HBox alignment="CENTER_LEFT" spacing="16" styleClass="signature">
-                    <Region minWidth="48" prefWidth="48" maxWidth="48" minHeight="1" maxHeight="1"
-                            styleClass="gold-rule" />
-                    <Label text="A quieter kind of luxury." styleClass="signature-text" />
-                </HBox>
-            </VBox>
-            <!-- Decorative artwork, not an unavailable navigation action. -->
-            <StackPane minWidth="330" prefWidth="380" maxWidth="400" minHeight="420" prefHeight="450"
-                       maxHeight="480" styleClass="fragrance-art" mouseTransparent="true">
-                <Circle radius="146" styleClass="halo" />
-                <Circle radius="125" styleClass="halo-inner" />
-                <VBox alignment="CENTER" spacing="0">
-                    <Rectangle width="66" height="42" arcWidth="4" arcHeight="4" styleClass="bottle-cap" />
-                    <Rectangle width="38" height="15" styleClass="bottle-neck" />
-                    <StackPane>
-                        <Rectangle width="164" height="204" arcWidth="18" arcHeight="18" styleClass="bottle" />
-                        <VBox alignment="CENTER" spacing="12" maxWidth="132" maxHeight="130" styleClass="bottle-label">
-                            <Label text="AURA" styleClass="bottle-brand" />
-                            <Label text="EAU DE PARFUM" styleClass="bottle-caption" />
+        <!-- Scrolling preserves content at large text sizes and smaller desktop sizes. -->
+        <ScrollPane fitToWidth="true" fitToHeight="true" styleClass="page-scroll"
+                    accessibleText="Aura Perfumes welcome page">
+            <content>
+                <StackPane>
+                    <HBox alignment="CENTER" maxWidth="1280" minHeight="-Infinity" styleClass="welcome-content">
+                        <VBox alignment="CENTER_LEFT" minWidth="320" prefWidth="470" maxWidth="640"
+                              styleClass="welcome-copy" HBox.hgrow="ALWAYS">
+                            <Label text="An aura,&#10;uniquely yours." wrapText="true" minHeight="-Infinity"
+                                   maxWidth="Infinity" styleClass="display-heading" />
+                            <Label text="A collection of fine fragrances,&#10;for the moments that make you."
+                                   wrapText="true" minHeight="-Infinity" maxWidth="Infinity" styleClass="page-subtitle" />
+                            <HBox styleClass="welcome-ornament" mouseTransparent="true">
+                                <Region minWidth="64" prefWidth="64" maxWidth="64" minHeight="2" maxHeight="2"
+                                        styleClass="gold-rule" />
+                            </HBox>
                         </VBox>
-                    </StackPane>
-                </VBox>
-                <Label text="ESSENCE / ÉLÉGANCE / ÉMOTION" styleClass="art-caption" StackPane.alignment="BOTTOM_CENTER">
-                    <StackPane.margin><Insets bottom="24" /></StackPane.margin>
-                </Label>
-            </StackPane>
-        </HBox>
+                        <StackPane minWidth="280" prefWidth="344" maxWidth="400" minHeight="376"
+                                   prefHeight="440" maxHeight="480" styleClass="fragrance-art"
+                                   mouseTransparent="true">
+                            <Circle radius="124" styleClass="fragrance-halo" />
+                            <VBox alignment="CENTER" spacing="0">
+                                <Rectangle width="64" height="40" arcWidth="4" arcHeight="4" styleClass="bottle-cap" />
+                                <Rectangle width="36" height="14" styleClass="bottle-neck" />
+                                <StackPane>
+                                    <Rectangle width="160" height="202" arcWidth="12" arcHeight="12" styleClass="bottle" />
+                                    <VBox alignment="CENTER" maxWidth="134" maxHeight="126" styleClass="bottle-label">
+                                        <Label text="AURA" styleClass="bottle-brand" />
+                                        <Label text="EAU DE PARFUM" styleClass="bottle-caption" />
+                                    </VBox>
+                                </StackPane>
+                            </VBox>
+                        </StackPane>
+                    </HBox>
+                </StackPane>
+            </content>
+        </ScrollPane>
     </center>
-    <bottom>
-        <HBox alignment="CENTER_LEFT" styleClass="footer">
-            <Label text="CRAFTED WITH CARE" styleClass="footer-text" />
-            <Region HBox.hgrow="ALWAYS" />
-            <Label text="Aura Perfumes · Welcome" styleClass="footer-text" />
-        </HBox>
-    </bottom>
 </BorderPane>
