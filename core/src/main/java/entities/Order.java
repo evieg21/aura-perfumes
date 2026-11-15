@@ -93,6 +93,7 @@ public final class Order extends Entity {
         status = OrderStatus.IN_PREPARATION;
     }
 
+
     /**
      * Confirms an order that is pending confirmation.
      * The repository version remains unchanged.
