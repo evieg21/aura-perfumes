@@ -3,25 +3,15 @@ package controller;
 import datatransferobjects.StockOperation;
 import datatransferobjects.StockRequest;
 import datatransferobjects.StockResponse;
-import entities.Product;
-import entities.ProductCategory;
-import entities.Stock;
 import java.io.PrintStream;
-import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.Scanner;
 import java.util.UUID;
-import presenter.StockPresenter;
-import presenter.StockViewBoundary;
-import repositories.DatabaseProductRepository;
-import repositories.DatabaseStockRepository;
 import usecases.StockRequestHandler;
-import usecases.SynchronizeStockInteractor;
-import view.ConsoleStockView;
 
 /**
  * U1 controller delegating operation results through its output boundary.
- * Console prompts and application composition remain here temporarily until Step 25.
+ * Owns the U1 submenu and uses caller-supplied streams for application navigation.
  */
 public final class StockController {
     private final StockRequestHandler requestHandler;
@@ -34,8 +24,8 @@ public final class StockController {
         this(requestHandler, outputBoundary, new Scanner(System.in), System.out);
     }
 
-    /** Creates a controller with caller-owned console streams for testing. */
-    StockController(StockRequestHandler requestHandler, StockOutputBoundary outputBoundary,
+    /** Creates a controller with caller-owned streams shared with the application menu. */
+    public StockController(StockRequestHandler requestHandler, StockOutputBoundary outputBoundary,
                     Scanner input, PrintStream output) {
         this.requestHandler = Objects.requireNonNull(requestHandler, "Request handler is required");
         this.outputBoundary = Objects.requireNonNull(outputBoundary, "Stock output boundary is required");
@@ -126,21 +116,4 @@ public final class StockController {
         return input.hasNextLine() ? input.nextLine().strip() : null;
     }
 
-    /** Starts the temporary interactive demonstration with one sample product. */
-    public static void main(String[] args) {
-        UUID productId = UUID.randomUUID();
-        Product product = new Product(productId, "Aura", ProductCategory.PERFUME,
-            new BigDecimal("79.90"), null);
-        Stock stock = new Stock(UUID.randomUUID(), productId, 10, 0);
-        DatabaseProductRepository products = new DatabaseProductRepository();
-        DatabaseStockRepository stocks = new DatabaseStockRepository(products);
-        products.addProduct(product);
-        stocks.addStock(stock);
-        StockRequestHandler handler = new SynchronizeStockInteractor(products, stocks);
-        StockViewBoundary view = new ConsoleStockView();
-        StockOutputBoundary presenter = new StockPresenter(view);
-        System.out.println("Sample product UUID = " + productId);
-        System.out.println("Sample product name = Aura, initial quantity = 10");
-        new StockController(handler, presenter).run();
-    }
 }
