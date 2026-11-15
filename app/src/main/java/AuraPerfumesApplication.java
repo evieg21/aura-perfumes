@@ -1,3 +1,4 @@
+import application.DemoInventory;
 import controller.StockController;
 import controller.StockOutputBoundary;
 import controller.PlaceOrderController;
@@ -5,9 +6,6 @@ import controller.OrderOutputBoundary;
 import entities.Customer;
 import entities.FulfillmentType;
 import entities.LoyaltyAccount;
-import entities.Product;
-import entities.ProductCategory;
-import entities.Stock;
 import java.io.PrintStream;
 import java.math.BigDecimal;
 import java.util.Objects;
@@ -71,13 +69,7 @@ public final class AuraPerfumesApplication {
         Objects.requireNonNull(stocks, "Stock repository is required");
         this.loyalty = Objects.requireNonNull(loyalty, "Loyalty repository is required");
         Objects.requireNonNull(orders, "Order repository is required");
-        Product product = new Product(sampleProductId, "Aura", ProductCategory.PERFUME,
-            new BigDecimal("79.90"), null);
-        products.addProduct(product);
-        stocks.addStock(new Stock(UUID.randomUUID(), sampleProductId, 10, 0));
-        products.addProduct(new Product(DEMO_CANDLE_ID, "Aura Candle", ProductCategory.SCENTED_CANDLE,
-            new BigDecimal("24.50"), null));
-        stocks.addStock(new Stock(UUID.randomUUID(), DEMO_CANDLE_ID, 20, 0));
+        DemoInventory.populate(products, stocks, sampleProductId, DEMO_CANDLE_ID);
         Customer customer = new Customer(DEMO_CUSTOMER_ID, "Demo Customer", "demo@example.com");
         loyalty.addAccount(new LoyaltyAccount(new UUID(0, 101), DEMO_CUSTOMER_ID, 100, 0));
 

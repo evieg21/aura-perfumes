@@ -3,9 +3,20 @@ package gui.navigation;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.layout.BorderPane;
+import javafx.util.Callback;
 
 /** Keeps the shared shell in place while selecting and loading its current page. */
 public final class ApplicationShellController {
+    private final Callback<Class<?>, Object> controllerFactory;
+
+    public ApplicationShellController() {
+        this(null);
+    }
+
+    /** Receives the session's dependency factory from the GUI composition root. */
+    public ApplicationShellController(Callback<Class<?>, Object> controllerFactory) {
+        this.controllerFactory = controllerFactory;
+    }
 
     @FXML
     private BorderPane contentContainer;
@@ -26,7 +37,7 @@ public final class ApplicationShellController {
 
     @FXML
     private void initialize() {
-        navigationManager = new NavigationManager(contentContainer);
+        navigationManager = new NavigationManager(contentContainer, controllerFactory);
         showHome();
     }
 
