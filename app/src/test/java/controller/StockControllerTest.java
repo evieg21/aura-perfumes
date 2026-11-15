@@ -15,8 +15,10 @@ import java.util.List;
 import java.util.Scanner;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import usecases.InMemoryStockService;
+import repositories.DatabaseProductRepository;
+import repositories.DatabaseStockRepository;
 import usecases.StockRequestHandler;
+import usecases.StockRepository;
 import usecases.SynchronizeStockInteractor;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -145,18 +147,50 @@ class StockControllerTest {
 
     @Test
     void businessValidationRemainsInCoreAndLoopContinuesAfterRejection() {
-        InMemoryStockService service = new InMemoryStockService();
-        service.addProduct(new Product(productId, "Aura", ProductCategory.PERFUME, BigDecimal.TEN, null));
-        service.addStock(new Stock(UUID.randomUUID(), productId, 10, 0));
+        DatabaseProductRepository products = new DatabaseProductRepository();
+        DatabaseStockRepository stocks = new DatabaseStockRepository(products);
+        products.addProduct(new Product(productId, "Aura", ProductCategory.PERFUME, BigDecimal.TEN, null));
+        stocks.addStock(new Stock(UUID.randomUUID(), productId, 10, 0));
         String input = String.join("\n", "2", productId.toString(), "5", "3", productId.toString(), "3",
             "2", productId.toString(), "0", "3", productId.toString(), "-1",
             "3", productId.toString(), "100", "1", productId.toString(), "4") + "\n";
-        new StockController(new SynchronizeStockInteractor(service), new Scanner(input), output).run();
-        assertEquals(12, service.findStock(productId).getAvailableQuantity());
-        assertEquals(2, service.findStock(productId).getVersion());
+        new StockController(new SynchronizeStockInteractor(products, stocks), new Scanner(input), output).run();
+        assertEquals(12, stocks.findByProductId(productId).getAvailableQuantity());
+        assertEquals(2, stocks.findByProductId(productId).getVersion());
         assertTrue(text().contains("Available quantity = 15"));
         assertTrue(text().contains("Available quantity = 12"));
         assertTrue(text().contains("FAILURE"));
+        assertTrue(text().contains("Goodbye."));
+    }
+
+    @Test
+    void consoleReportsVersionConflictAndPreservesNewerStock() {
+        DatabaseProductRepository products = new DatabaseProductRepository();
+        DatabaseStockRepository stocks = new DatabaseStockRepository(products);
+        products.addProduct(new Product(productId, "Aura", ProductCategory.PERFUME, BigDecimal.TEN, null));
+        stocks.addStock(new Stock(UUID.randomUUID(), productId, 10, 0));
+        StockRepository conflicting = new StockRepository() {
+            @Override
+            public Stock findByProductId(UUID id) {
+                return stocks.findByProductId(id);
+            }
+
+            @Override
+            public boolean saveIfVersionMatches(Stock stale) {
+                Stock newer = stocks.findByProductId(productId);
+                newer.increase(5);
+                assertTrue(stocks.saveIfVersionMatches(newer));
+                return stocks.saveIfVersionMatches(stale);
+            }
+        };
+        String input = String.join("\n", "3", productId.toString(), "2", "1", productId.toString(), "4") + "\n";
+        new StockController(new SynchronizeStockInteractor(products, conflicting), new Scanner(input), output).run();
+        assertEquals(15, stocks.findByProductId(productId).getAvailableQuantity());
+        assertEquals(1, stocks.findByProductId(productId).getVersion());
+        assertTrue(text().contains("FAILURE"));
+        assertTrue(text().contains("conflicts"));
+        assertTrue(text().contains("Available quantity = Unavailable"));
+        assertTrue(text().contains("Available quantity = 15"));
         assertTrue(text().contains("Goodbye."));
     }
 

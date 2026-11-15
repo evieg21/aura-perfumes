@@ -7,6 +7,7 @@ import java.util.UUID;
  * Handler failures use null for an unavailable product name and -1 for an
  * unavailable quantity. A null request also produces a null product UUID.
  * A rejected adjustment reports the known, unchanged quantity when available.
+ * Version conflicts report -1 because the retrieved quantity may be stale.
  */
 public final class StockResponse {
     private final boolean success;

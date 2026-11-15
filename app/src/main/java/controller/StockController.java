@@ -11,7 +11,8 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.Scanner;
 import java.util.UUID;
-import usecases.InMemoryStockService;
+import repositories.DatabaseProductRepository;
+import repositories.DatabaseStockRepository;
 import usecases.StockRequestHandler;
 import usecases.SynchronizeStockInteractor;
 
@@ -133,10 +134,11 @@ public final class StockController {
         Product product = new Product(productId, "Aura", ProductCategory.PERFUME,
             new BigDecimal("79.90"), null);
         Stock stock = new Stock(UUID.randomUUID(), productId, 10, 0);
-        InMemoryStockService service = new InMemoryStockService();
-        service.addProduct(product);
-        service.addStock(stock);
-        StockRequestHandler handler = new SynchronizeStockInteractor(service);
+        DatabaseProductRepository products = new DatabaseProductRepository();
+        DatabaseStockRepository stocks = new DatabaseStockRepository(products);
+        products.addProduct(product);
+        stocks.addStock(stock);
+        StockRequestHandler handler = new SynchronizeStockInteractor(products, stocks);
         System.out.println("Sample product UUID = " + productId);
         System.out.println("Sample product name = Aura, initial quantity = 10");
         new StockController(handler).run();

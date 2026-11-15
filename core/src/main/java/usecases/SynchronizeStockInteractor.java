@@ -1,109 +1,103 @@
 package usecases;
 
+import datatransferobjects.StockOperation;
 import datatransferobjects.StockRequest;
 import datatransferobjects.StockResponse;
 import entities.Product;
-import entities.ProductCategory;
 import entities.Stock;
-import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * U1 request handler for A3 Step 17 using a temporary concrete service.
- * The Step 15–16 quantity methods remain available for existing callers and
- * throw IllegalArgumentException on rejected requests. The handler converts
- * these expected business failures to unsuccessful responses.
- */
+/** U1 business operations using repository gateways for A3 Steps 20–21. */
 public final class SynchronizeStockInteractor implements StockRequestHandler {
-    private final InMemoryStockService stockService;
+    private final ProductRepository productRepository;
+    private final StockRepository stockRepository;
 
-    /** Creates an interactor using the supplied in-memory storage. */
-    public SynchronizeStockInteractor(InMemoryStockService stockService) {
-        this.stockService = Objects.requireNonNull(stockService, "Stock service is required");
+    /** Creates an interactor with product and stock gateways. */
+    public SynchronizeStockInteractor(ProductRepository productRepository, StockRepository stockRepository) {
+        this.productRepository = Objects.requireNonNull(productRepository, "Product repository is required");
+        this.stockRepository = Objects.requireNonNull(stockRepository, "Stock repository is required");
     }
 
     /**
-     * Handles one operation atomically with its response context.
-     * Unknown names are null and unavailable quantities are -1.
-     * Unexpected technical exceptions propagate to the caller.
+     * Returns business outcomes while propagating unexpected technical failures.
+     * Unavailable names are null and unavailable quantities are -1. A conflict
+     * also reports -1 because the retrieved snapshot may already be stale.
+     * Conflicts are reported without automatically retrying the adjustment.
      */
     @Override
     public StockResponse handle(StockRequest request) {
         if (request == null) {
             return new StockResponse(false, null, null, -1, "Stock request is required");
         }
-        synchronized (stockService) {
-            String productName = null;
-            int availableQuantity = -1;
-            try {
-                productName = stockService.findProduct(request.getProductId()).getName();
-                availableQuantity = checkStock(request.getProductId());
-                int updatedQuantity = switch (request.getOperation()) {
-                    case CHECK -> availableQuantity;
-                    case INCREASE -> increaseStock(request.getProductId(), request.getQuantity());
-                    case DECREASE -> decreaseStock(request.getProductId(), request.getQuantity());
-                };
-                return new StockResponse(true, request.getProductId(), productName,
-                    updatedQuantity, "Stock operation succeeded: " + request.getOperation());
-            } catch (IllegalArgumentException exception) {
-                return new StockResponse(false, request.getProductId(), productName,
-                    availableQuantity, exception.getMessage());
+        String productName = null;
+        int availableQuantity = -1;
+        try {
+            productName = requireProduct(request.getProductId()).getName();
+            Stock stock = requireStock(request.getProductId());
+            availableQuantity = stock.getAvailableQuantity();
+            if (!adjustAndSave(stock, request.getOperation(), request.getQuantity())) {
+                return new StockResponse(false, request.getProductId(), productName, -1,
+                    "Stock update conflicts with the stored version or the record no longer exists");
             }
+            return new StockResponse(true, request.getProductId(), productName,
+                stock.getAvailableQuantity(), "Stock operation succeeded: " + request.getOperation());
+        } catch (IllegalArgumentException exception) {
+            return new StockResponse(false, request.getProductId(), productName,
+                availableQuantity, exception.getMessage());
         }
     }
 
     /** Returns current stock without changing quantity or version. */
     public int checkStock(UUID productId) {
-        return stockService.findStock(productId).getAvailableQuantity();
+        requireProduct(productId);
+        return requireStock(productId).getAvailableQuantity();
     }
 
-    /** Adds a positive quantity, saves it, and returns the updated quantity. */
+    /** Adds a positive quantity and saves once, rejecting conflicts without retry. */
     public int increaseStock(UUID productId, int quantity) {
-        synchronized (stockService) {
-            Stock stock = stockService.findStock(productId);
-            stock.increase(quantity);
-            stockService.saveStock(stock);
-            return stock.getAvailableQuantity();
-        }
+        return adjust(productId, StockOperation.INCREASE, quantity);
     }
 
-    /** Removes a positive quantity, saves it, and returns the updated quantity. */
+    /** Removes a positive quantity and saves once, rejecting conflicts without retry. */
     public int decreaseStock(UUID productId, int quantity) {
-        synchronized (stockService) {
-            Stock stock = stockService.findStock(productId);
-            stock.decrease(quantity);
-            stockService.saveStock(stock);
-            return stock.getAvailableQuantity();
-        }
+        return adjust(productId, StockOperation.DECREASE, quantity);
     }
 
-    /** Demonstrates successful adjustments and rejection without partial changes. */
-    public static void main(String[] args) {
-        UUID productId = UUID.randomUUID();
-        Product product = new Product(productId, "Aura", ProductCategory.PERFUME,
-            new BigDecimal("79.90"), null);
-        Stock stock = new Stock(UUID.randomUUID(), productId, 10, 0);
-        InMemoryStockService service = new InMemoryStockService();
-        service.addProduct(product);
-        service.addStock(stock);
-        SynchronizeStockInteractor interactor = new SynchronizeStockInteractor(service);
+    private int adjust(UUID productId, StockOperation operation, int quantity) {
+        requireProduct(productId);
+        Stock stock = requireStock(productId);
+        if (!adjustAndSave(stock, operation, quantity)) {
+            throw new IllegalArgumentException("Stock update conflicts with the stored version or the record no longer exists");
+        }
+        return stock.getAvailableQuantity();
+    }
 
-        System.out.println("Initial quantity = " + interactor.checkStock(productId));
-        System.out.println("After increasing by 5 = " + interactor.increaseStock(productId, 5));
-        System.out.println("After decreasing by 3 = " + interactor.decreaseStock(productId, 3));
-        int before = interactor.checkStock(productId);
-        try {
-            interactor.decreaseStock(productId, 100);
-            throw new IllegalStateException("Excessive decrease should have failed");
-        } catch (IllegalArgumentException exception) {
-            System.out.println("Rejected decrease by 100: " + exception.getMessage());
+    private boolean adjustAndSave(Stock stock, StockOperation operation, int quantity) {
+        switch (operation) {
+            case CHECK -> { return true; }
+            case INCREASE -> stock.increase(quantity);
+            case DECREASE -> stock.decrease(quantity);
         }
-        int after = interactor.checkStock(productId);
-        System.out.println("Quantity after rejection = " + after);
-        System.out.println("Stored quantity unchanged = " + (before == after));
-        if (before != after) {
-            throw new IllegalStateException("Rejected adjustment changed stored stock");
+        return stockRepository.saveIfVersionMatches(stock);
+    }
+
+    private Product requireProduct(UUID productId) {
+        if (productId == null) {
+            throw new IllegalArgumentException("Product ID is required");
         }
+        Product product = productRepository.findById(productId);
+        if (product == null) {
+            throw new IllegalArgumentException("Unknown product: " + productId);
+        }
+        return product;
+    }
+
+    private Stock requireStock(UUID productId) {
+        Stock stock = stockRepository.findByProductId(productId);
+        if (stock == null) {
+            throw new IllegalArgumentException("Missing stock for product: " + productId);
+        }
+        return stock;
     }
 }
