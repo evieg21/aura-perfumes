@@ -77,6 +77,75 @@ public final class SQLiteTestDataSeeder {
                     }
                 }
 
+                String insertEmployee = """
+                    INSERT OR IGNORE INTO boutique_employees
+                        (id, name, role)
+                    VALUES (?, ?, ?)
+                    """;
+
+                try (PreparedStatement statement =
+                        connection.prepareStatement(insertEmployee)) {
+
+                    statement.setString(
+                            1,
+                            "33333333-3333-3333-3333-333333333333"
+                    );
+
+                    statement.setString(2, "Emma");
+
+                    statement.setString(3, "SALES_ASSOCIATE");
+
+                    statement.executeUpdate();
+                }
+
+                String insertOrder = """
+                    INSERT OR IGNORE INTO boutique_orders
+                        (id, order_number, customer_id,
+                         subtotal, discount, total, redeemed_points,
+                         status, fulfillment_type, version)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """;
+
+                try (PreparedStatement statement =
+                        connection.prepareStatement(insertOrder)) {
+
+                    statement.setString(1,
+                            "44444444-4444-4444-4444-444444444444");
+                    statement.setString(2, "ORD-UC4-001");
+                    statement.setString(3,
+                            "55555555-5555-5555-5555-555555555555");
+                    statement.setString(4, "50.00");
+                    statement.setString(5, "0.00");
+                    statement.setString(6, "50.00");
+                    statement.setInt(7, 0);
+                    statement.setString(8, "PENDING_CONFIRMATION");
+                    statement.setString(9, "IN_STORE_PICKUP");
+                    statement.setLong(10, 0);
+
+                    statement.executeUpdate();
+                }
+
+                String insertOrderItem = """
+                    INSERT OR IGNORE INTO boutique_order_items
+                        (id, order_id, product_id, quantity, unit_price)
+                    VALUES (?, ?, ?, ?, ?)
+                    """;
+
+                try (PreparedStatement statement =
+                        connection.prepareStatement(insertOrderItem)) {
+
+                    statement.setString(1,
+                            "66666666-6666-6666-6666-666666666666");
+                    statement.setString(2,
+                            "44444444-4444-4444-4444-444444444444");
+                    statement.setString(3,
+                            "77777777-7777-7777-7777-777777777777");
+                    statement.setInt(4, 1);
+                    statement.setString(5, "50.00");
+
+                    statement.executeUpdate();
+                }
+
                 connection.commit();
 
             } catch (SQLException exception) {

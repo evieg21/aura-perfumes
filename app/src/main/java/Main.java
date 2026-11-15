@@ -23,10 +23,26 @@ import usecases.ConsultationAvailabilityRequestHandler;
 import view.ConsoleConsultationView;
 import database.SQLiteTestDataSeeder;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 
 import datatransferobjects.BookConsultationRequest;
 import java.util.UUID;
+
+
+import controller.BoutiqueOrderController;
+import presenter.BoutiqueOrderPresenter;
+
+import usecases.ProcessBoutiqueOrderInteractor;
+
+import repositories.DatabaseBoutiqueOrderRepository;
+import repositories.DatabaseBoutiqueEmployeeRepository;
+
+import entities.OrderStatus;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import database.SQLiteConnection;
+
 
 public class Main {
 
@@ -75,7 +91,33 @@ public class Main {
                         presenter
                 );
 
-                // Test UC3: display available consultation slots
+        DatabaseBoutiqueOrderRepository boutiqueOrderRepository =
+                new DatabaseBoutiqueOrderRepository();
+
+        DatabaseBoutiqueEmployeeRepository boutiqueEmployeeRepository =
+                new DatabaseBoutiqueEmployeeRepository();
+
+        ProcessBoutiqueOrderInteractor boutiqueOrderInteractor =
+                new ProcessBoutiqueOrderInteractor(
+                        boutiqueOrderRepository,
+                        boutiqueEmployeeRepository
+                );
+
+        BoutiqueOrderPresenter boutiqueOrderPresenter =
+                new BoutiqueOrderPresenter(
+                        new ConsoleConsultationView()
+                );
+
+        BoutiqueOrderController boutiqueOrderController =
+                new BoutiqueOrderController(
+                        boutiqueOrderInteractor,
+                        boutiqueOrderPresenter
+                );
+
+        System.out.println("UC4 - Boutique order processing initialized.");
+
+
+        // Test UC3: display available consultation slots
             System.out.println();
             System.out.println("===== AVAILABLE CONSULTATION SLOTS =====");
 

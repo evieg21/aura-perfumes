@@ -93,6 +93,19 @@ public final class Order extends Entity {
         status = OrderStatus.IN_PREPARATION;
     }
 
+    /**
+     * Confirms an order that is pending confirmation.
+     * The repository version remains unchanged.
+     */
+    public void confirm() {
+        if (status != OrderStatus.PENDING_CONFIRMATION) {
+            throw new IllegalStateException(
+                "Only pending orders can be confirmed"
+            );
+        }
+        status = OrderStatus.CONFIRMED;
+    }
+
     /** Marks a pickup order in preparation as ready, with a nonblank pin. */
     public void markReadyForPickup(String pin) {
         if (status != OrderStatus.IN_PREPARATION || fulfillmentType != FulfillmentType.IN_STORE_PICKUP) {
