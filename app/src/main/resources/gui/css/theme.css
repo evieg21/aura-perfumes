@@ -1,0 +1,54 @@
+/* Shared Luxury Minimalist palette. Fonts are provided by the operating system. */
+.root {
+    -aura-ivory: #F8F5F0;
+    -aura-champagne: #E8DCC8;
+    -aura-taupe: #A38F7A;
+    -aura-espresso: #342B26;
+    -aura-gold: #B69A68;
+    -fx-font-family: "Segoe UI", sans-serif;
+    -fx-font-size: 14px;
+    -fx-background-color: -aura-ivory;
+}
+
+.label { -fx-text-fill: -aura-espresso; }
+.masthead {
+    -fx-padding: 32 56;
+    -fx-border-color: transparent transparent -aura-champagne transparent;
+    -fx-border-width: 1;
+}
+.brand { -fx-font-size: 21px; -fx-font-weight: bold; }
+.eyebrow { -fx-font-size: 11px; -fx-text-fill: -aura-taupe; }
+.hero { -fx-padding: 36 56; }
+.headline {
+    -fx-font-family: "Georgia", serif;
+    -fx-font-size: 61px;
+    -fx-line-spacing: 4px;
+}
+.subtitle { -fx-font-size: 15px; -fx-line-spacing: 7px; }
+.signature { -fx-padding: 12 0 0 0; }
+.gold-rule { -fx-background-color: -aura-gold; }
+.signature-text { -fx-font-family: "Georgia", serif; -fx-font-size: 17px; }
+.fragrance-art {
+    -fx-background-color: linear-gradient(to bottom right, -aura-ivory, -aura-champagne);
+    -fx-background-radius: 180 180 10 10;
+}
+.halo { -fx-fill: transparent; -fx-stroke: -aura-gold; -fx-opacity: 0.35; }
+.halo-inner { -fx-fill: transparent; -fx-stroke: -aura-gold; -fx-opacity: 0.16; }
+.bottle-cap { -fx-fill: -aura-espresso; }
+.bottle-neck { -fx-fill: -aura-gold; }
+.bottle {
+    -fx-fill: linear-gradient(to right, -aura-champagne, -aura-ivory, -aura-champagne);
+    -fx-stroke: -aura-gold;
+    -fx-stroke-width: 1.3;
+    -fx-effect: dropshadow(gaussian, rgba(52, 43, 38, 0.15), 20, 0.1, 8, 14);
+}
+.bottle-label { -fx-background-color: -aura-ivory; -fx-border-color: -aura-champagne; }
+.bottle-brand { -fx-font-family: "Georgia", serif; -fx-font-size: 26px; }
+.bottle-caption { -fx-font-size: 8px; -fx-text-fill: -aura-taupe; }
+.art-caption { -fx-font-size: 9px; -fx-text-fill: -aura-espresso; }
+.footer {
+    -fx-padding: 22 56;
+    -fx-border-color: -aura-champagne transparent transparent transparent;
+    -fx-border-width: 1;
+}
+.footer-text { -fx-font-size: 10px; -fx-text-fill: -aura-taupe; }
