@@ -11,15 +11,18 @@ import javafx.stage.Stage;
 
 /** Independent JavaFX entry point; console startup remains unchanged. */
 public final class AuraPerfumesFXApplication extends Application {
-    /** Loads the welcome page and shared theme from the application classpath. */
+    /** Loads the welcome page, shared design system, and page styles from the classpath. */
     @Override
     public void start(Stage stage) {
         try {
             URL welcome = requireResource("/gui/fxml/application-shell.fxml");
             URL theme = requireResource("/gui/css/theme.css");
+            URL components = requireResource("/gui/css/components.css");
+            URL welcomeStyles = requireResource("/gui/css/welcome.css");
             Parent root = new FXMLLoader(welcome).load();
             Scene scene = new Scene(root, 1120, 760, Color.web("#F8F5F0"));
-            scene.getStylesheets().add(theme.toExternalForm());
+            scene.getStylesheets().addAll(theme.toExternalForm(), components.toExternalForm(),
+                welcomeStyles.toExternalForm());
             stage.setTitle("Aura Perfumes");
             stage.setMinWidth(960);
             stage.setMinHeight(680);
@@ -27,7 +30,7 @@ public final class AuraPerfumesFXApplication extends Application {
             stage.show();
         } catch (IOException | RuntimeException exception) {
             throw new IllegalStateException(
-                "Unable to start the Aura Perfumes GUI. Check the welcome FXML and theme resources.",
+                "Unable to start the Aura Perfumes GUI. Check the welcome FXML and GUI stylesheets.",
                 exception);
         }
     }
