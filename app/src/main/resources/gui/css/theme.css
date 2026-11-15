@@ -52,3 +52,36 @@
     -fx-border-width: 1;
 }
 .footer-text { -fx-font-size: 10px; -fx-text-fill: -aura-taupe; }
+
+
+/* ========================================
+   SHARED NAVIGATION - GUI TASK 2
+   ======================================== */
+
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: -aura-espresso;
+    -fx-font-size: 12px;
+    -fx-padding: 10 12;
+    -fx-background-radius: 4;
+    -fx-cursor: hand;
+}
+
+.nav-button:hover {
+    -fx-background-color: -aura-champagne;
+}
+
+.nav-button:pressed {
+    -fx-background-color: -aura-gold;
+    -fx-text-fill: white;
+}
+
+.nav-button:focused {
+    -fx-border-color: -aura-gold;
+    -fx-border-radius: 4;
+}
+
+.application-shell {
+    -fx-background-color: -aura-ivory;
+}
+

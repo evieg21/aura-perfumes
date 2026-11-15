@@ -15,7 +15,7 @@ public final class AuraPerfumesFXApplication extends Application {
     @Override
     public void start(Stage stage) {
         try {
-            URL welcome = requireResource("/gui/fxml/welcome.fxml");
+            URL welcome = requireResource("/gui/fxml/application-shell.fxml");
             URL theme = requireResource("/gui/css/theme.css");
             Parent root = new FXMLLoader(welcome).load();
             Scene scene = new Scene(root, 1120, 760, Color.web("#F8F5F0"));

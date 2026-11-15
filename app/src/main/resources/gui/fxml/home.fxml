@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      alignment="CENTER"
+      spacing="20"
+      styleClass="hero">
+
+    <Label text="WELCOME TO AURA PERFUMES"
+           styleClass="eyebrow"/>
+
+    <Label text="An aura, uniquely yours."
+           styleClass="headline"/>
+
+    <Label text="Discover our fragrance management experience."
+           styleClass="subtitle"/>
+
+</VBox>

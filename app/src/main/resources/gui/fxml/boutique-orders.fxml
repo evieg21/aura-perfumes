@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      alignment="CENTER"
+      spacing="20"
+      styleClass="hero">
+
+    <Label text="BOUTIQUE ORDER MANAGEMENT"
+           styleClass="eyebrow"/>
+
+    <Label text="Boutique Orders"
+           styleClass="headline"/>
+
+    <Label text="Review and process customer orders in the boutique."
+           wrapText="true"
+           styleClass="subtitle"/>
+
+</VBox>
