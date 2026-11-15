@@ -1,6 +1,12 @@
 package gui;
 
 import application.DemoInventory;
+import controller.BoutiqueOrderController;
+import gui.boutique.BoutiqueOrdersFXController;
+import repositories.DatabaseBoutiqueOrderRepository;
+import repositories.DatabaseBoutiqueEmployeeRepository;
+import usecases.ProcessBoutiqueOrderInteractor;
+import database.SQLiteDatabaseInitializer;
 import gui.navigation.ApplicationShellController;
 import gui.stock.StockDashboardModel;
 import gui.stock.StockDashboardService;
@@ -18,6 +24,8 @@ public final class GuiCompositionRoot implements AutoCloseable {
     /** Temporary presentation default; configure with -Daura.stock.lowThreshold=N. */
     public static final int DEFAULT_LOW_STOCK_THRESHOLD = 5;
     private final ExecutorService worker;
+    private final DatabaseBoutiqueOrderRepository boutiqueOrders = new DatabaseBoutiqueOrderRepository();
+    private final DatabaseBoutiqueEmployeeRepository boutiqueEmployees = new DatabaseBoutiqueEmployeeRepository();
     private final StockDashboardService stockDashboard;
     private final StockDashboardModel stockModel;
 
@@ -25,6 +33,11 @@ public final class GuiCompositionRoot implements AutoCloseable {
     public GuiCompositionRoot(DatabaseProductRepository products, DatabaseStockRepository stocks,
                               ExecutorService worker, int lowStockThreshold) {
         this.worker = worker;
+        try {
+            SQLiteDatabaseInitializer.initialize();
+        } catch (java.sql.SQLException exception) {
+            throw new IllegalStateException("Unable to initialize boutique order storage", exception);
+        }
         stockDashboard = new StockDashboardService(new RepositoryInventoryQuery(products, stocks),
             new SynchronizeStockInteractor(products, stocks), worker);
         stockModel = new StockDashboardModel(lowStockThreshold);
@@ -43,6 +56,12 @@ public final class GuiCompositionRoot implements AutoCloseable {
 
     /** Supplies injected controllers to every FXMLLoader in this GUI session. */
     public Object createController(Class<?> type) {
+        if (type == BoutiqueOrdersFXController.class) {
+            BoutiqueOrdersFXController view = new BoutiqueOrdersFXController(boutiqueOrders::findById);
+            view.setController(new BoutiqueOrderController(
+                new ProcessBoutiqueOrderInteractor(boutiqueOrders, boutiqueEmployees), view));
+            return view;
+        }
         if (type == StockFXController.class) return new StockFXController(stockDashboard, stockModel);
         if (type == ApplicationShellController.class) return new ApplicationShellController(this::createController);
         try {

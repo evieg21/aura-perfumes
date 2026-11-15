@@ -1,20 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.layout.VBox?>
-
-<VBox xmlns:fx="http://javafx.com/fxml"
-      alignment="CENTER"
-      styleClass="page, section">
-
-    <Label text="BOUTIQUE ORDER MANAGEMENT"
-           styleClass="eyebrow" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
-
-    <Label text="Boutique Orders"
-           styleClass="page-heading" wrapText="true" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
-
-    <Label text="Review and process customer orders in the boutique."
-           wrapText="true"
-           styleClass="page-subtitle" minHeight="-Infinity" alignment="CENTER" textAlignment="CENTER" maxWidth="Infinity"/>
-
-</VBox>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<ScrollPane xmlns:fx="http://javafx.com/fxml" fx:controller="gui.boutique.BoutiqueOrdersFXController" fitToWidth="true" hbarPolicy="NEVER" styleClass="page-scroll">
+  <content>
+    <VBox spacing="24" styleClass="page">
+      <Label text="BOUTIQUE ORDER MANAGEMENT" styleClass="eyebrow"/>
+      <Label text="Boutique Orders" styleClass="page-heading"/>
+      <Label text="Find an existing order and manage its fulfillment." styleClass="page-subtitle" wrapText="true"/>
+      <Separator styleClass="section-separator"/>
+      <VBox spacing="12" styleClass="dashboard-card">
+        <Label text="01  FIND AN ORDER" styleClass="section-heading"/>
+        <Label text="Order UUID" styleClass="field-label"/>
+        <HBox spacing="12" alignment="CENTER_LEFT">
+          <TextField fx:id="orderIdField" promptText="Paste an order UUID" styleClass="form-field" HBox.hgrow="ALWAYS"/>
+          <Button fx:id="lookupButton" text="Find order" styleClass="button-secondary" onAction="#lookupOrder"/>
+        </HBox>
+        <Label text="The current U4 interface supports lookup by order UUID, not a full order listing." wrapText="true"/>
+      </VBox>
+      <VBox fx:id="orderPanel" spacing="12" styleClass="dashboard-card">
+        <Label text="02  ORDER DETAILS" styleClass="section-heading"/>
+        <Label fx:id="orderDetails" wrapText="true"/>
+      </VBox>
+      <VBox spacing="12" styleClass="dashboard-card">
+        <Label text="03  PROCESS ORDER" styleClass="section-heading"/>
+        <Label text="Employee UUID" styleClass="field-label"/>
+        <TextField fx:id="employeeIdField" promptText="Employee UUID" styleClass="form-field"/>
+        <Label text="Requested action" styleClass="field-label"/>
+        <ComboBox fx:id="targetStatus" promptText="Choose an action" maxWidth="Infinity" styleClass="form-combo"/>
+        <Label text="Pickup PIN (for ready-for-pickup)" styleClass="field-label"/>
+        <TextField fx:id="pickupPin" promptText="Pickup PIN" styleClass="form-field"/>
+        <Label text="Cancellation reason (for cancellation)" styleClass="field-label"/>
+        <TextArea fx:id="cancellationReason" prefRowCount="2" promptText="Reason for cancellation" styleClass="form-field" wrapText="true"/>
+        <Button fx:id="processButton" text="Apply action" onAction="#processOrder" styleClass="button-primary"/>
+        <Label fx:id="statusMessage" text="Search for an order to begin." wrapText="true"/>
+      </VBox>
+    </VBox>
+  </content>
+</ScrollPane>
