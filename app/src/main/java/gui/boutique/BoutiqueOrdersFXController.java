@@ -11,6 +11,8 @@ import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.concurrent.Executor;
+import javafx.application.Platform;
 
 /** JavaFX adapter for the existing U4 application boundary. */
 public final class BoutiqueOrdersFXController implements BoutiqueOrderOutputBoundary {
@@ -29,9 +31,15 @@ public final class BoutiqueOrdersFXController implements BoutiqueOrderOutputBoun
     private BoutiqueOrderController controller;
     private Order currentOrder;
     private boolean busy;
+    private final Executor worker;
 
     public BoutiqueOrdersFXController(Function<UUID, Order> orderLookup) {
+        this(orderLookup, java.util.concurrent.ForkJoinPool.commonPool());
+    }
+
+    public BoutiqueOrdersFXController(Function<UUID, Order> orderLookup, Executor worker) {
         this.orderLookup = java.util.Objects.requireNonNull(orderLookup);
+        this.worker = java.util.Objects.requireNonNull(worker);
     }
 
     @FXML private void initialize() {
@@ -55,19 +63,14 @@ public final class BoutiqueOrdersFXController implements BoutiqueOrderOutputBoun
         catch (RuntimeException exception) { showMessage("Error: Enter a valid order UUID.", false); return; }
         busy = true;
         updateFields();
-        try {
-            currentOrder = orderLookup.apply(id);
-            if (currentOrder == null) {
-                showMessage("Order not found.", false);
-            } else {
-                showMessage("Order loaded.", true);
-            }
-            renderOrder();
-        } catch (RuntimeException exception) {
-            currentOrder = null;
-            renderOrder();
-            showMessage("Error: Unable to retrieve this order.", false);
-        } finally { busy = false; updateFields(); }
+        runBackground(() -> {
+            Order found = orderLookup.apply(id);
+            Platform.runLater(() -> {
+                currentOrder = found;
+                renderOrder();
+                showMessage(found == null ? "Order not found." : "Order loaded.", found != null);
+            });
+        }, "Error: Unable to retrieve this order.");
     }
 
     @FXML private void processOrder() {
@@ -90,27 +93,49 @@ public final class BoutiqueOrdersFXController implements BoutiqueOrderOutputBoun
         if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         busy = true;
         updateFields();
-        try {
-            controller.processOrder(currentOrder.getOrderId(), employeeId, status, pin, reason);
-        } catch (RuntimeException exception) {
-            showMessage("Error: Unexpected problem processing the order.", false);
-        } finally { busy = false; updateFields(); }
+        UUID orderId = currentOrder.getOrderId();
+        runBackground(() -> controller.processOrder(orderId, employeeId, status, pin, reason),
+            "Error: Unexpected problem processing the order.");
     }
 
     @Override public void presentOrderProcessing(ProcessBoutiqueOrderResponse response) {
-        if (response.isSuccess()) {
-            showMessage("Success: " + response.getMessage(), true);
-        } else {
-            showMessage("Order update rejected: " + response.getMessage(), false);
+        if (Platform.isFxApplicationThread()) {
+            busy = true;
+            updateFields();
+            runBackground(() -> presentOrderProcessing(response), "Error: Unable to refresh order details.");
+            return;
         }
-        // Always reload after the operation: another employee may have changed the order.
+        Order refreshed = orderLookup.apply(response.getOrderId());
+        Platform.runLater(() -> {
+            currentOrder = refreshed;
+            if (response.isSuccess()) {
+                showMessage("Success: " + response.getMessage(), true);
+            } else {
+                showMessage("Order update rejected: " + response.getMessage(), false);
+            }
+            renderOrder();
+        });
+    }
+
+    /** Keeps database work off JavaFX and releases the duplicate-submission gate on every outcome. */
+    private void runBackground(Runnable action, String failure) {
         try {
-            currentOrder = orderLookup.apply(currentOrder.getOrderId());
-            renderOrder();
+            worker.execute(() -> {
+                try { action.run(); }
+                catch (RuntimeException exception) {
+                    Platform.runLater(() -> {
+                        currentOrder = null;
+                        renderOrder();
+                        showMessage(failure, false);
+                    });
+                } finally {
+                    Platform.runLater(() -> { busy = false; updateFields(); });
+                }
+            });
         } catch (RuntimeException exception) {
-            currentOrder = null;
-            renderOrder();
-            showMessage("Error: Unable to refresh order details.", false);
+            busy = false;
+            updateFields();
+            showMessage(failure, false);
         }
     }
 

@@ -7,6 +7,7 @@
       <Label text="BOUTIQUE ORDER MANAGEMENT" styleClass="eyebrow"/>
       <Label text="Boutique Orders" styleClass="page-heading"/>
       <Label text="Find an existing order and manage its fulfillment." styleClass="page-subtitle" wrapText="true"/>
+      <Label text="Session orders: paste the order UUID returned by Place Order. Orders are retained until this application closes. Demo employee: 33333333-3333-3333-3333-333333333333 (sales associate)." styleClass="helper-text" wrapText="true"/>
       <Separator styleClass="section-separator"/>
       <VBox spacing="12" styleClass="dashboard-card">
         <Label text="01  FIND AN ORDER" styleClass="section-heading"/>

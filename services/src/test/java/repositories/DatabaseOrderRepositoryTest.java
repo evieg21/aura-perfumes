@@ -12,6 +12,48 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DatabaseOrderRepositoryTest {
     @Test
+    void boutiqueUpdatesRejectMissingAndStaleSnapshotsAndPreserveCopies() {
+        DatabaseOrderRepository repository = new DatabaseOrderRepository();
+        Order newOrder = order(new UUID(0, 1), "001");
+        assertFalse(repository.updateIfVersionMatches(newOrder, 0));
+        repository.save(newOrder);
+        Order candidate = repository.findById(newOrder.getOrderId());
+        Order stale = repository.findById(newOrder.getOrderId());
+        candidate.confirm();
+        assertTrue(repository.updateIfVersionMatches(candidate, 1));
+        assertEquals(1, candidate.getVersion());
+        assertEquals(2, repository.findById(candidate.getOrderId()).getVersion());
+        stale.cancel("Stale cancellation");
+        assertFalse(repository.updateIfVersionMatches(stale, 1));
+        assertFalse(repository.updateIfVersionMatches(candidate, 2));
+        candidate.cancel("External mutation after saving");
+        assertEquals(OrderStatus.CONFIRMED, repository.findById(candidate.getOrderId()).getStatus());
+        assertEquals(2, repository.findById(candidate.getOrderId()).getVersion());
+    }
+
+    @Test
+    void concurrentBoutiqueUpdatesPublishExactlyOneVersion() throws Exception {
+        DatabaseOrderRepository repository = new DatabaseOrderRepository();
+        Order order = order(new UUID(0, 1), "001");
+        repository.save(order);
+        Order confirmed = repository.findById(order.getOrderId());
+        Order cancelled = repository.findById(order.getOrderId());
+        confirmed.confirm();
+        cancelled.cancel("Customer request");
+        var gate = new java.util.concurrent.CountDownLatch(1);
+        try (var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> { gate.await(); return repository.updateIfVersionMatches(confirmed, 1); });
+            var second = workers.submit(() -> { gate.await(); return repository.updateIfVersionMatches(cancelled, 1); });
+            gate.countDown();
+            boolean firstSaved = first.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            boolean secondSaved = second.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertNotEquals(firstSaved, secondSaved);
+            assertEquals(2, repository.findById(order.getOrderId()).getVersion());
+            assertEquals(firstSaved ? OrderStatus.CONFIRMED : OrderStatus.CANCELLED,
+                repository.findById(order.getOrderId()).getStatus());
+        }
+    }
+    @Test
     void savesAndFindsDefensiveCopiesWithVersionAdvancement() {
         DatabaseOrderRepository repository = new DatabaseOrderRepository();
         Order supplied = order(new UUID(0, 1), "001");

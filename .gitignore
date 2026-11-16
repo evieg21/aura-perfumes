@@ -7,6 +7,12 @@ target/
 *.class
 *.log
 
+# Local SQLite runtime state (kept on disk, never committed)
+aura-perfumes.db
+aura-perfumes.db-journal
+aura-perfumes.db-wal
+aura-perfumes.db-shm
+
 # VS Code
 .vscode/
 .settings/

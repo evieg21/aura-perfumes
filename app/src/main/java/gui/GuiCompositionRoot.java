@@ -5,10 +5,12 @@ import application.DemoOrderData;
 import entities.Customer;
 import controller.BoutiqueOrderController;
 import gui.boutique.BoutiqueOrdersFXController;
-import repositories.DatabaseBoutiqueOrderRepository;
+import gui.consultations.ConsultationFXController;
+import gateways.BoutiqueOrderRepository;
 import repositories.DatabaseBoutiqueEmployeeRepository;
 import usecases.ProcessBoutiqueOrderInteractor;
 import database.SQLiteDatabaseInitializer;
+import database.SQLiteTestDataSeeder;
 import gui.navigation.ApplicationShellController;
 import gui.orders.OrderWorkspace;
 import gui.orders.PlaceOrderFXController;
@@ -38,7 +40,7 @@ public final class GuiCompositionRoot implements AutoCloseable {
     /** Temporary presentation default; configure with -Daura.stock.lowThreshold=N. */
     public static final int DEFAULT_LOW_STOCK_THRESHOLD = 5;
     private final ExecutorService worker;
-    private final DatabaseBoutiqueOrderRepository boutiqueOrders = new DatabaseBoutiqueOrderRepository();
+    private final BoutiqueOrderRepository boutiqueOrders;
     private final DatabaseBoutiqueEmployeeRepository boutiqueEmployees = new DatabaseBoutiqueEmployeeRepository();
     private final StockDashboardService stockDashboard;
     private final StockDashboardModel stockModel;
@@ -57,6 +59,7 @@ public final class GuiCompositionRoot implements AutoCloseable {
                               List<Customer> customers, LoyaltyDiscountPolicy discountPolicy,
                               ExecutorService worker, int lowStockThreshold) {
         this.worker = worker;
+        boutiqueOrders = orders;
         try {
             SQLiteDatabaseInitializer.initialize();
         } catch (java.sql.SQLException exception) {
@@ -84,19 +87,28 @@ public final class GuiCompositionRoot implements AutoCloseable {
         DatabaseOrderRepository orders = new DatabaseOrderRepository();
         ExecutorService worker = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().daemon().name("aura-inventory").factory());
-        return new GuiCompositionRoot(products, stocks, loyalty, orders,
+        GuiCompositionRoot root = new GuiCompositionRoot(products, stocks, loyalty, orders,
             List.of(DemoOrderData.customer()), DemoOrderData.discountPolicy(), worker,
             Integer.getInteger("aura.stock.lowThreshold", DEFAULT_LOW_STOCK_THRESHOLD));
+        try {
+            // Seed the existing employee before U4 can be opened, independently of visiting U3.
+            SQLiteTestDataSeeder.seed();
+        } catch (java.sql.SQLException exception) {
+            root.close();
+            throw new IllegalStateException("Unable to initialize demonstration data", exception);
+        }
+        return root;
     }
 
     /** Supplies injected controllers to every FXMLLoader in this GUI session. */
     public Object createController(Class<?> type) {
         if (type == BoutiqueOrdersFXController.class) {
-            BoutiqueOrdersFXController view = new BoutiqueOrdersFXController(boutiqueOrders::findById);
+            BoutiqueOrdersFXController view = new BoutiqueOrdersFXController(boutiqueOrders::findById, worker);
             view.setController(new BoutiqueOrderController(
                 new ProcessBoutiqueOrderInteractor(boutiqueOrders, boutiqueEmployees), view));
             return view;
         }
+        if (type == ConsultationFXController.class) return new ConsultationFXController(worker);
         if (type == StockFXController.class) return new StockFXController(stockDashboard, stockModel);
         if (type == PlaceOrderFXController.class) return new PlaceOrderFXController(orderWorkspace);
         if (type == ApplicationShellController.class) return new ApplicationShellController(this::createController);

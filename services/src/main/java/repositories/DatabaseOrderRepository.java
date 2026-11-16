@@ -2,13 +2,14 @@ package repositories;
 
 import entities.Order;
 import gateways.OrderRepository;
+import gateways.BoutiqueOrderRepository;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
 /** Temporary in-memory order adapter using the UML Database name. */
-public final class DatabaseOrderRepository implements OrderRepository {
+public final class DatabaseOrderRepository implements OrderRepository, BoutiqueOrderRepository {
     private Map<UUID, Order> orders = new HashMap<>();
 
     /** Returns a defensive order snapshot, or null when absent. */
@@ -45,6 +46,23 @@ public final class DatabaseOrderRepository implements OrderRepository {
         }
         Order updated = copy(snapshot, snapshot.getVersion() + 1);
         orders.put(updated.getOrderId(), updated);
+    }
+
+    /**
+     * U4 updates the same session storage published atomically by U2. The shared
+     * repository monitor excludes transaction publication and competing updates.
+     * Missing records, stale versions and exhausted versions leave storage unchanged.
+     */
+    @Override
+    public synchronized boolean updateIfVersionMatches(Order order, long expectedVersion) {
+        Objects.requireNonNull(order, "Order is required");
+        Order current = orders.get(order.getOrderId());
+        if (current == null || expectedVersion < 0 || current.getVersion() != expectedVersion
+                || order.getVersion() != expectedVersion || expectedVersion == Long.MAX_VALUE) {
+            return false;
+        }
+        save(order);
+        return true;
     }
 
     synchronized Map<UUID, Order> transactionSnapshot() {
