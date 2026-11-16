@@ -20,6 +20,21 @@ public final class DatabaseOrderRepository implements OrderRepository, BoutiqueO
         return order == null ? null : copy(order, order.getVersion());
     }
 
+    /** Resolves a customer-facing order number to its internal UUID. */
+    public synchronized UUID findIdByOrderNumber(String orderNumber) {
+        if (orderNumber == null || orderNumber.isBlank()) {
+            return null;
+        }
+
+        String reference = orderNumber.trim();
+
+        return orders.values().stream()
+            .filter(order -> order.getOrderNumber().equals(reference))
+            .map(Order::getOrderId)
+            .findFirst()
+            .orElse(null);
+    }
+
     /** Inserts or version-checks an order update, preserving unique order numbers. */
     @Override
     public synchronized void save(Order order) {

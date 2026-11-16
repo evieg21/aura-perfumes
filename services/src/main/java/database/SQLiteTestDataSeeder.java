@@ -1,5 +1,6 @@
 package database;
 
+import entities.EmployeeRole;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -86,16 +87,17 @@ public final class SQLiteTestDataSeeder {
                 try (PreparedStatement statement =
                         connection.prepareStatement(insertEmployee)) {
 
-                    statement.setString(
-                            1,
-                            "33333333-3333-3333-3333-333333333333"
-                    );
-
-                    statement.setString(2, "Emma");
-
-                    statement.setString(3, "SALES_ASSOCIATE");
-
-                    statement.executeUpdate();
+                    String[][] employees = {
+                        {"33333333-3333-3333-3333-333333333333", "Emma", EmployeeRole.SALES_ASSOCIATE.name()},
+                        {"88888888-8888-8888-8888-888888888888", "Lucas", EmployeeRole.STORE_MANAGER.name()},
+                        {"99999999-9999-9999-9999-999999999999", "Sofia", EmployeeRole.OPERATIONS_MANAGER.name()}
+                    };
+                    for (String[] employee : employees) {
+                        statement.setString(1, employee[0]);
+                        statement.setString(2, employee[1]);
+                        statement.setString(3, employee[2]);
+                        statement.executeUpdate();
+                    }
                 }
 
                 String insertOrder = """

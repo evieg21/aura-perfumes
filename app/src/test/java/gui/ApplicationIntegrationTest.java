@@ -129,6 +129,8 @@ class ApplicationIntegrationTest {
     }
 
     @Test void u1UpdatesAreVisibleToU2AndSubsequentOrderRefreshesSummaryAndLowStockBand() throws Exception {
+        var model = new StockDashboardModel(5);
+        long initialUnits = model.summarize(stockDashboard.refresh().get(5, TimeUnit.SECONDS)).units();
         stockDashboard.execute(new StockRequest(PRODUCT, StockOperation.DECREASE, 4)).get(5, TimeUnit.SECONDS);
         var loaded = workspace.refresh().get(5, TimeUnit.SECONDS);
         assertEquals(6, loaded.data().products().getFirst().available());
@@ -136,9 +138,8 @@ class ApplicationIntegrationTest {
         workspace.preview().get(5, TimeUnit.SECONDS);
         workspace.confirm().get(5, TimeUnit.SECONDS);
         var rows = stockDashboard.refresh().get(5, TimeUnit.SECONDS);
-        var model = new StockDashboardModel(5);
         assertEquals(4, rows.stream().filter(row -> row.productId().equals(PRODUCT)).findFirst().orElseThrow().quantity());
-        assertEquals(24, model.summarize(rows).units());
+        assertEquals(initialUnits - 6, model.summarize(rows).units());
         assertEquals(1, model.summarize(rows).lowStockProducts());
         var rejected = stockDashboard.execute(new StockRequest(PRODUCT, StockOperation.DECREASE, 5)).get(5, TimeUnit.SECONDS);
         assertFalse(rejected.response().isSuccess());

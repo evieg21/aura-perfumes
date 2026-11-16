@@ -1,6 +1,7 @@
 package gui;
 
 import application.DemoInventory;
+import application.DemoBoutiqueOrders;
 import application.DemoOrderData;
 import entities.Customer;
 import controller.BoutiqueOrderController;
@@ -8,6 +9,7 @@ import gui.boutique.BoutiqueOrdersFXController;
 import gui.consultations.ConsultationFXController;
 import gateways.BoutiqueOrderRepository;
 import repositories.DatabaseBoutiqueEmployeeRepository;
+import gui.BoutiqueDisplayDirectory;
 import usecases.ProcessBoutiqueOrderInteractor;
 import database.SQLiteDatabaseInitializer;
 import database.SQLiteTestDataSeeder;
@@ -41,7 +43,9 @@ public final class GuiCompositionRoot implements AutoCloseable {
     public static final int DEFAULT_LOW_STOCK_THRESHOLD = 5;
     private final ExecutorService worker;
     private final BoutiqueOrderRepository boutiqueOrders;
+    private final DatabaseOrderRepository sessionOrders;
     private final DatabaseBoutiqueEmployeeRepository boutiqueEmployees = new DatabaseBoutiqueEmployeeRepository();
+    private final BoutiqueDisplayDirectory displayDirectory = new BoutiqueDisplayDirectory();
     private final StockDashboardService stockDashboard;
     private final StockDashboardModel stockModel;
     private final OrderWorkspace orderWorkspace;
@@ -60,6 +64,7 @@ public final class GuiCompositionRoot implements AutoCloseable {
                               ExecutorService worker, int lowStockThreshold) {
         this.worker = worker;
         boutiqueOrders = orders;
+        sessionOrders = orders;
         try {
             SQLiteDatabaseInitializer.initialize();
         } catch (java.sql.SQLException exception) {
@@ -85,6 +90,7 @@ public final class GuiCompositionRoot implements AutoCloseable {
         DatabaseLoyaltyRepository loyalty = new DatabaseLoyaltyRepository();
         DemoOrderData.populate(loyalty);
         DatabaseOrderRepository orders = new DatabaseOrderRepository();
+        DemoBoutiqueOrders.populate(orders);
         ExecutorService worker = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().daemon().name("aura-inventory").factory());
         GuiCompositionRoot root = new GuiCompositionRoot(products, stocks, loyalty, orders,
@@ -104,11 +110,20 @@ public final class GuiCompositionRoot implements AutoCloseable {
     public Object createController(Class<?> type) {
         if (type == BoutiqueOrdersFXController.class) {
             BoutiqueOrdersFXController view = new BoutiqueOrdersFXController(boutiqueOrders::findById, worker);
+            view.setReferenceLookup(value -> {
+                try { return UUID.fromString(value.trim()); }
+                catch (IllegalArgumentException exception) { return sessionOrders.findIdByOrderNumber(value); }
+            }, displayDirectory::employeeId,
+                displayDirectory::employeeName, displayDirectory::employeeCode);
             view.setController(new BoutiqueOrderController(
                 new ProcessBoutiqueOrderInteractor(boutiqueOrders, boutiqueEmployees), view));
             return view;
         }
-        if (type == ConsultationFXController.class) return new ConsultationFXController(worker);
+        if (type == ConsultationFXController.class) {
+            ConsultationFXController view = new ConsultationFXController(worker);
+            view.setAssociateNameLookup(displayDirectory::associateName);
+            return view;
+        }
         if (type == StockFXController.class) return new StockFXController(stockDashboard, stockModel);
         if (type == PlaceOrderFXController.class) return new PlaceOrderFXController(orderWorkspace);
         if (type == ApplicationShellController.class) return new ApplicationShellController(this::createController);

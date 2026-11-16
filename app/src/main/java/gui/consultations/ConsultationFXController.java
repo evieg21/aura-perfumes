@@ -37,6 +37,11 @@ public final class ConsultationFXController implements ConsultationOutputBoundar
     private boolean busy;
     private boolean refreshAfterBooking;
     private final Executor worker;
+    private java.util.function.Function<UUID, String> associateNameLookup = id -> null;
+
+    public void setAssociateNameLookup(java.util.function.Function<UUID, String> lookup) {
+        this.associateNameLookup = java.util.Objects.requireNonNull(lookup);
+    }
 
     /** Standalone compatibility; the application supplies its session worker. */
     public ConsultationFXController() { this(java.util.concurrent.ForkJoinPool.commonPool()); }
@@ -133,7 +138,8 @@ public final class ConsultationFXController implements ConsultationOutputBoundar
             boolean known = associateChoice.getItems().stream()
                 .anyMatch(choice -> choice.id().equals(slot.getAssociateId()));
             if (!known) associateChoice.getItems().add(new AssociateChoice(
-                "Associate " + slot.getAssociateId().toString().substring(0, 8), slot.getAssociateId()));
+                java.util.Objects.requireNonNullElse(associateNameLookup.apply(slot.getAssociateId()),
+                    "Associate " + slot.getAssociateId().toString().substring(0, 8)), slot.getAssociateId()));
         }
         availableSlots.getItems().setAll(slots);
         showStatus(response.isSuccess()
@@ -156,7 +162,8 @@ public final class ConsultationFXController implements ConsultationOutputBoundar
         showStatus("Success: " + response.getMessage(), true);
         confirmationDetails.setText("Booking reference: " + response.getBookingId()
             + "\nScheduled: " + response.getScheduledStartTime()
-            + "\nAssociate ID: " + response.getAssignedAssociateId()
+            + "\nAssociate: " + java.util.Objects.requireNonNullElse(
+                associateNameLookup.apply(response.getAssignedAssociateId()), "Not available")
             + "\nConfirmation email: " + (response.isEmailSent() ? "Sent" : "Not sent"));
         confirmationPanel.setManaged(true);
         confirmationPanel.setVisible(true);

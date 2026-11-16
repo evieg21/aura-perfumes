@@ -32,6 +32,20 @@ public final class BoutiqueOrdersFXController implements BoutiqueOrderOutputBoun
     private Order currentOrder;
     private boolean busy;
     private final Executor worker;
+    private Function<String, UUID> orderReferenceLookup = value -> UUID.fromString(value);
+    private Function<String, UUID> employeeReferenceLookup = value -> UUID.fromString(value);
+    private Function<UUID, String> employeeNameLookup = id -> null;
+    private Function<UUID, String> employeeCodeLookup = id -> id.toString();
+
+    public void setReferenceLookup(Function<String, UUID> orderLookup,
+            Function<String, UUID> employeeLookup, Function<UUID, String> employeeName,
+            Function<UUID, String> employeeCode) {
+        this.orderReferenceLookup = java.util.Objects.requireNonNull(orderLookup);
+        this.employeeReferenceLookup = java.util.Objects.requireNonNull(employeeLookup);
+        this.employeeNameLookup = java.util.Objects.requireNonNull(employeeName);
+        this.employeeCodeLookup = java.util.Objects.requireNonNull(employeeCode);
+    }
+
 
     public BoutiqueOrdersFXController(Function<UUID, Order> orderLookup) {
         this(orderLookup, java.util.concurrent.ForkJoinPool.commonPool());
@@ -59,12 +73,14 @@ public final class BoutiqueOrdersFXController implements BoutiqueOrderOutputBoun
     @FXML private void lookupOrder() {
         if (busy) return;
         UUID id;
-        try { id = UUID.fromString(orderIdField.getText().trim()); }
-        catch (RuntimeException exception) { showMessage("Error: Enter a valid order UUID.", false); return; }
+        try { id = orderReferenceLookup.apply(orderIdField.getText().trim()); }
+        catch (IllegalArgumentException exception) { id = null; }
+        if (id == null) { showMessage("Error: Order not found. Enter an order number or UUID.", false); return; }
+        final UUID resolvedOrderId = id;
         busy = true;
         updateFields();
         runBackground(() -> {
-            Order found = orderLookup.apply(id);
+            Order found = orderLookup.apply(resolvedOrderId);
             Platform.runLater(() -> {
                 currentOrder = found;
                 renderOrder();
@@ -76,8 +92,10 @@ public final class BoutiqueOrdersFXController implements BoutiqueOrderOutputBoun
     @FXML private void processOrder() {
         if (busy || controller == null || currentOrder == null || targetStatus.getValue() == null) return;
         UUID employeeId;
-        try { employeeId = UUID.fromString(employeeIdField.getText().trim()); }
-        catch (RuntimeException exception) { showMessage("Error: Enter a valid employee UUID.", false); return; }
+        try { employeeId = employeeReferenceLookup.apply(employeeIdField.getText().trim()); }
+        catch (IllegalArgumentException exception) { employeeId = null; }
+        if (employeeId == null) { showMessage("Error: Unknown employee code or UUID.", false); return; }
+        final UUID resolvedEmployeeId = employeeId;
         OrderStatus status = targetStatus.getValue();
         String pin = pickupPin.getText();
         String reason = cancellationReason.getText();
@@ -94,7 +112,7 @@ public final class BoutiqueOrdersFXController implements BoutiqueOrderOutputBoun
         busy = true;
         updateFields();
         UUID orderId = currentOrder.getOrderId();
-        runBackground(() -> controller.processOrder(orderId, employeeId, status, pin, reason),
+        runBackground(() -> controller.processOrder(orderId, resolvedEmployeeId, status, pin, reason),
             "Error: Unexpected problem processing the order.");
     }
 
