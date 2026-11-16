@@ -2,6 +2,7 @@ package repositories;
 
 import entities.Product;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import usecases.ProductRepository;
@@ -28,5 +29,10 @@ public final class DatabaseProductRepository implements ProductRepository {
             throw new IllegalArgumentException("Product ID is required");
         }
         return products.get(productId);
+    }
+
+    /** Returns a read-only snapshot of this session's catalog. */
+    public synchronized List<Product> findAll() {
+        return List.copyOf(products.values());
     }
 }
